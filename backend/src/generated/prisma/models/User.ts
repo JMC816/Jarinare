@@ -67,6 +67,7 @@ export type UserMinAggregateOutputType = {
   suspendedUntil: Date | null
   suspendReason: string | null
   membershipTierId: bigint | null
+  provider: string | null
 }
 
 export type UserMaxAggregateOutputType = {
@@ -92,6 +93,7 @@ export type UserMaxAggregateOutputType = {
   suspendedUntil: Date | null
   suspendReason: string | null
   membershipTierId: bigint | null
+  provider: string | null
 }
 
 export type UserCountAggregateOutputType = {
@@ -117,6 +119,7 @@ export type UserCountAggregateOutputType = {
   suspendedUntil: number
   suspendReason: number
   membershipTierId: number
+  provider: number
   _all: number
 }
 
@@ -162,6 +165,7 @@ export type UserMinAggregateInputType = {
   suspendedUntil?: true
   suspendReason?: true
   membershipTierId?: true
+  provider?: true
 }
 
 export type UserMaxAggregateInputType = {
@@ -187,6 +191,7 @@ export type UserMaxAggregateInputType = {
   suspendedUntil?: true
   suspendReason?: true
   membershipTierId?: true
+  provider?: true
 }
 
 export type UserCountAggregateInputType = {
@@ -212,6 +217,7 @@ export type UserCountAggregateInputType = {
   suspendedUntil?: true
   suspendReason?: true
   membershipTierId?: true
+  provider?: true
   _all?: true
 }
 
@@ -324,6 +330,7 @@ export type UserGroupByOutputType = {
   suspendedUntil: Date | null
   suspendReason: string | null
   membershipTierId: bigint | null
+  provider: string | null
   _count: UserCountAggregateOutputType | null
   _avg: UserAvgAggregateOutputType | null
   _sum: UserSumAggregateOutputType | null
@@ -372,6 +379,7 @@ export type UserWhereInput = {
   suspendedUntil?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   suspendReason?: Prisma.StringNullableFilter<"User"> | string | null
   membershipTierId?: Prisma.BigIntNullableFilter<"User"> | bigint | number | null
+  provider?: Prisma.StringNullableFilter<"User"> | string | null
   boards?: Prisma.BoardListRelationFilter
   comments?: Prisma.CommentListRelationFilter
   boardLikes?: Prisma.BoardLikeListRelationFilter
@@ -411,6 +419,7 @@ export type UserOrderByWithRelationInput = {
   suspendedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   suspendReason?: Prisma.SortOrderInput | Prisma.SortOrder
   membershipTierId?: Prisma.SortOrderInput | Prisma.SortOrder
+  provider?: Prisma.SortOrderInput | Prisma.SortOrder
   boards?: Prisma.BoardOrderByRelationAggregateInput
   comments?: Prisma.CommentOrderByRelationAggregateInput
   boardLikes?: Prisma.BoardLikeOrderByRelationAggregateInput
@@ -454,6 +463,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   suspendedUntil?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   suspendReason?: Prisma.StringNullableFilter<"User"> | string | null
   membershipTierId?: Prisma.BigIntNullableFilter<"User"> | bigint | number | null
+  provider?: Prisma.StringNullableFilter<"User"> | string | null
   boards?: Prisma.BoardListRelationFilter
   comments?: Prisma.CommentListRelationFilter
   boardLikes?: Prisma.BoardLikeListRelationFilter
@@ -493,6 +503,7 @@ export type UserOrderByWithAggregationInput = {
   suspendedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   suspendReason?: Prisma.SortOrderInput | Prisma.SortOrder
   membershipTierId?: Prisma.SortOrderInput | Prisma.SortOrder
+  provider?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.UserCountOrderByAggregateInput
   _avg?: Prisma.UserAvgOrderByAggregateInput
   _max?: Prisma.UserMaxOrderByAggregateInput
@@ -526,6 +537,7 @@ export type UserScalarWhereWithAggregatesInput = {
   suspendedUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   suspendReason?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   membershipTierId?: Prisma.BigIntNullableWithAggregatesFilter<"User"> | bigint | number | null
+  provider?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
 }
 
 export type UserCreateInput = {
@@ -549,6 +561,7 @@ export type UserCreateInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -588,6 +601,7 @@ export type UserUncheckedCreateInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -623,6 +637,7 @@ export type UserUpdateInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -662,6 +677,7 @@ export type UserUncheckedUpdateInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -699,6 +715,7 @@ export type UserCreateManyInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
 }
 
 export type UserUpdateManyMutationInput = {
@@ -722,6 +739,7 @@ export type UserUpdateManyMutationInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type UserUncheckedUpdateManyInput = {
@@ -747,6 +765,7 @@ export type UserUncheckedUpdateManyInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type UserOrderByRelevanceInput = {
@@ -778,6 +797,7 @@ export type UserCountOrderByAggregateInput = {
   suspendedUntil?: Prisma.SortOrder
   suspendReason?: Prisma.SortOrder
   membershipTierId?: Prisma.SortOrder
+  provider?: Prisma.SortOrder
 }
 
 export type UserAvgOrderByAggregateInput = {
@@ -812,6 +832,7 @@ export type UserMaxOrderByAggregateInput = {
   suspendedUntil?: Prisma.SortOrder
   suspendReason?: Prisma.SortOrder
   membershipTierId?: Prisma.SortOrder
+  provider?: Prisma.SortOrder
 }
 
 export type UserMinOrderByAggregateInput = {
@@ -837,6 +858,7 @@ export type UserMinOrderByAggregateInput = {
   suspendedUntil?: Prisma.SortOrder
   suspendReason?: Prisma.SortOrder
   membershipTierId?: Prisma.SortOrder
+  provider?: Prisma.SortOrder
 }
 
 export type UserSumOrderByAggregateInput = {
@@ -1188,6 +1210,7 @@ export type UserCreateWithoutBoardsInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
   boardReads?: Prisma.BoardReadCreateNestedManyWithoutUserInput
@@ -1226,6 +1249,7 @@ export type UserUncheckedCreateWithoutBoardsInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
   boardReads?: Prisma.BoardReadUncheckedCreateNestedManyWithoutUserInput
@@ -1276,6 +1300,7 @@ export type UserUpdateWithoutBoardsInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
   boardReads?: Prisma.BoardReadUpdateManyWithoutUserNestedInput
@@ -1314,6 +1339,7 @@ export type UserUncheckedUpdateWithoutBoardsInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
   boardReads?: Prisma.BoardReadUncheckedUpdateManyWithoutUserNestedInput
@@ -1348,6 +1374,7 @@ export type UserCreateWithoutCommentsInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
   boardReads?: Prisma.BoardReadCreateNestedManyWithoutUserInput
@@ -1386,6 +1413,7 @@ export type UserUncheckedCreateWithoutCommentsInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
   boardReads?: Prisma.BoardReadUncheckedCreateNestedManyWithoutUserInput
@@ -1436,6 +1464,7 @@ export type UserUpdateWithoutCommentsInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
   boardReads?: Prisma.BoardReadUpdateManyWithoutUserNestedInput
@@ -1474,6 +1503,7 @@ export type UserUncheckedUpdateWithoutCommentsInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
   boardReads?: Prisma.BoardReadUncheckedUpdateManyWithoutUserNestedInput
@@ -1508,6 +1538,7 @@ export type UserCreateWithoutBoardReadsInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -1546,6 +1577,7 @@ export type UserUncheckedCreateWithoutBoardReadsInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -1596,6 +1628,7 @@ export type UserUpdateWithoutBoardReadsInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -1634,6 +1667,7 @@ export type UserUncheckedUpdateWithoutBoardReadsInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -1668,6 +1702,7 @@ export type UserCreateWithoutBoardLikesInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardReads?: Prisma.BoardReadCreateNestedManyWithoutUserInput
@@ -1706,6 +1741,7 @@ export type UserUncheckedCreateWithoutBoardLikesInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardReads?: Prisma.BoardReadUncheckedCreateNestedManyWithoutUserInput
@@ -1756,6 +1792,7 @@ export type UserUpdateWithoutBoardLikesInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardReads?: Prisma.BoardReadUpdateManyWithoutUserNestedInput
@@ -1794,6 +1831,7 @@ export type UserUncheckedUpdateWithoutBoardLikesInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardReads?: Prisma.BoardReadUncheckedUpdateManyWithoutUserNestedInput
@@ -1828,6 +1866,7 @@ export type UserCreateWithoutBoardBookmarksInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -1866,6 +1905,7 @@ export type UserUncheckedCreateWithoutBoardBookmarksInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -1916,6 +1956,7 @@ export type UserUpdateWithoutBoardBookmarksInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -1954,6 +1995,7 @@ export type UserUncheckedUpdateWithoutBoardBookmarksInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -1988,6 +2030,7 @@ export type UserCreateWithoutBoardSharesInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -2026,6 +2069,7 @@ export type UserUncheckedCreateWithoutBoardSharesInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -2076,6 +2120,7 @@ export type UserUpdateWithoutBoardSharesInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -2114,6 +2159,7 @@ export type UserUncheckedUpdateWithoutBoardSharesInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -2148,6 +2194,7 @@ export type UserCreateWithoutSeatHoldsInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -2186,6 +2233,7 @@ export type UserUncheckedCreateWithoutSeatHoldsInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -2236,6 +2284,7 @@ export type UserUpdateWithoutSeatHoldsInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -2274,6 +2323,7 @@ export type UserUncheckedUpdateWithoutSeatHoldsInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -2308,6 +2358,7 @@ export type UserCreateWithoutReservationsInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -2346,6 +2397,7 @@ export type UserUncheckedCreateWithoutReservationsInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -2396,6 +2448,7 @@ export type UserUpdateWithoutReservationsInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -2434,6 +2487,7 @@ export type UserUncheckedUpdateWithoutReservationsInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -2468,6 +2522,7 @@ export type UserCreateWithoutSeatChangeRequestsInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -2506,6 +2561,7 @@ export type UserUncheckedCreateWithoutSeatChangeRequestsInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -2545,6 +2601,7 @@ export type UserCreateWithoutSeatChangeReceivedInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -2583,6 +2640,7 @@ export type UserUncheckedCreateWithoutSeatChangeReceivedInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -2633,6 +2691,7 @@ export type UserUpdateWithoutSeatChangeRequestsInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -2671,6 +2730,7 @@ export type UserUncheckedUpdateWithoutSeatChangeRequestsInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -2716,6 +2776,7 @@ export type UserUpdateWithoutSeatChangeReceivedInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -2754,6 +2815,7 @@ export type UserUncheckedUpdateWithoutSeatChangeReceivedInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -2788,6 +2850,7 @@ export type UserCreateWithoutPointHistoriesInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -2826,6 +2889,7 @@ export type UserUncheckedCreateWithoutPointHistoriesInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -2876,6 +2940,7 @@ export type UserUpdateWithoutPointHistoriesInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -2914,6 +2979,7 @@ export type UserUncheckedUpdateWithoutPointHistoriesInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -2948,6 +3014,7 @@ export type UserCreateWithoutOrderHistoriesInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -2986,6 +3053,7 @@ export type UserUncheckedCreateWithoutOrderHistoriesInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -3036,6 +3104,7 @@ export type UserUpdateWithoutOrderHistoriesInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -3074,6 +3143,7 @@ export type UserUncheckedUpdateWithoutOrderHistoriesInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -3108,6 +3178,7 @@ export type UserCreateWithoutAdminRoleInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -3145,6 +3216,7 @@ export type UserUncheckedCreateWithoutAdminRoleInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -3211,6 +3283,7 @@ export type UserScalarWhereInput = {
   suspendedUntil?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   suspendReason?: Prisma.StringNullableFilter<"User"> | string | null
   membershipTierId?: Prisma.BigIntNullableFilter<"User"> | bigint | number | null
+  provider?: Prisma.StringNullableFilter<"User"> | string | null
 }
 
 export type UserCreateWithoutMembershipTierInput = {
@@ -3234,6 +3307,7 @@ export type UserCreateWithoutMembershipTierInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeCreateNestedManyWithoutUserInput
@@ -3271,6 +3345,7 @@ export type UserUncheckedCreateWithoutMembershipTierInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
   boards?: Prisma.BoardUncheckedCreateNestedManyWithoutAuthorInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutAuthorInput
   boardLikes?: Prisma.BoardLikeUncheckedCreateNestedManyWithoutUserInput
@@ -3333,6 +3408,7 @@ export type UserCreateManyAdminRoleInput = {
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
   membershipTierId?: bigint | number | null
+  provider?: string | null
 }
 
 export type UserUpdateWithoutAdminRoleInput = {
@@ -3356,6 +3432,7 @@ export type UserUpdateWithoutAdminRoleInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -3393,6 +3470,7 @@ export type UserUncheckedUpdateWithoutAdminRoleInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -3429,6 +3507,7 @@ export type UserUncheckedUpdateManyWithoutAdminRoleInput = {
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   membershipTierId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type UserCreateManyMembershipTierInput = {
@@ -3453,6 +3532,7 @@ export type UserCreateManyMembershipTierInput = {
   status?: string
   suspendedUntil?: Date | string | null
   suspendReason?: string | null
+  provider?: string | null
 }
 
 export type UserUpdateWithoutMembershipTierInput = {
@@ -3476,6 +3556,7 @@ export type UserUpdateWithoutMembershipTierInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUpdateManyWithoutUserNestedInput
@@ -3513,6 +3594,7 @@ export type UserUncheckedUpdateWithoutMembershipTierInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   boards?: Prisma.BoardUncheckedUpdateManyWithoutAuthorNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutAuthorNestedInput
   boardLikes?: Prisma.BoardLikeUncheckedUpdateManyWithoutUserNestedInput
@@ -3549,6 +3631,7 @@ export type UserUncheckedUpdateManyWithoutMembershipTierInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   suspendedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   suspendReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -3704,6 +3787,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   suspendedUntil?: boolean
   suspendReason?: boolean
   membershipTierId?: boolean
+  provider?: boolean
   boards?: boolean | Prisma.User$boardsArgs<ExtArgs>
   comments?: boolean | Prisma.User$commentsArgs<ExtArgs>
   boardLikes?: boolean | Prisma.User$boardLikesArgs<ExtArgs>
@@ -3746,9 +3830,10 @@ export type UserSelectScalar = {
   suspendedUntil?: boolean
   suspendReason?: boolean
   membershipTierId?: boolean
+  provider?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"idx" | "userId" | "name" | "email" | "password" | "age" | "gender" | "seatChageCount" | "point" | "notifiChange" | "notifResponse" | "role" | "refreshToken" | "refreshTokenExpiresAt" | "lastLoginAt" | "createdAt" | "updatedAt" | "adminRoleId" | "status" | "suspendedUntil" | "suspendReason" | "membershipTierId", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"idx" | "userId" | "name" | "email" | "password" | "age" | "gender" | "seatChageCount" | "point" | "notifiChange" | "notifResponse" | "role" | "refreshToken" | "refreshTokenExpiresAt" | "lastLoginAt" | "createdAt" | "updatedAt" | "adminRoleId" | "status" | "suspendedUntil" | "suspendReason" | "membershipTierId" | "provider", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   boards?: boolean | Prisma.User$boardsArgs<ExtArgs>
   comments?: boolean | Prisma.User$commentsArgs<ExtArgs>
@@ -3808,6 +3893,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     suspendedUntil: Date | null
     suspendReason: string | null
     membershipTierId: bigint | null
+    provider: string | null
   }, ExtArgs["result"]["user"]>
   composites: {}
 }
@@ -4213,6 +4299,7 @@ export interface UserFieldRefs {
   readonly suspendedUntil: Prisma.FieldRef<"User", 'DateTime'>
   readonly suspendReason: Prisma.FieldRef<"User", 'String'>
   readonly membershipTierId: Prisma.FieldRef<"User", 'BigInt'>
+  readonly provider: Prisma.FieldRef<"User", 'String'>
 }
     
 

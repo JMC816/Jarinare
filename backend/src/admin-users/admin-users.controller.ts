@@ -15,6 +15,7 @@ import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import { AdminUsersService } from "./admin-users.service";
 import {
   AdminUserListQueryDto,
+  AdminUserPointHistoryQueryDto,
   AdjustPointDto,
   SuspendUserDto,
   UpdateMembershipDto,
@@ -39,10 +40,18 @@ export class AdminUsersController {
   getUser(
     @Param("idx") idx: string,
     @Query("full") full: string | undefined,
+    @Query("field") field: string | undefined,
     @Req() req: Request & { user: AuthUser },
   ) {
     const ip = req.ip;
-    return this.adminUsers.getUser(BigInt(idx), req.user, ip, full === "1");
+    return this.adminUsers.getUser(BigInt(idx), req.user, ip, full === "1", field);
+  }
+
+  @Get(":idx/points")
+  @ApiOperation({ summary: "회원 포인트 적립·차감 이력 조회" })
+  @Permissions("user:read")
+  listPointHistories(@Param("idx") idx: string, @Query() query: AdminUserPointHistoryQueryDto) {
+    return this.adminUsers.listPointHistories(BigInt(idx), query);
   }
 
   @Post(":idx/suspend")

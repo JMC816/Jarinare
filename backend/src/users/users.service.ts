@@ -9,6 +9,8 @@ import { UpdateNotificationSettingsDto } from "./dto/update-notification-setting
 import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { PublicUserDto, UserProfileDto } from "./dto/user-response.dto";
 
+export type SocialProvider = "kakao" | "google" | "github";
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -53,6 +55,7 @@ export class UsersService {
         notifiChange: true,
         notifResponse: true,
         role: "user",
+        provider: "email",
       },
     });
   }
@@ -126,8 +129,9 @@ export class UsersService {
     email: string,
     name?: string,
     role: UserRole = "user",
+    provider?: SocialProvider,
   ): Promise<User> {
-    return this.prisma.user.upsert({
+    const user = await this.prisma.user.upsert({
       where: { email },
       create: {
         userId: email,
@@ -140,9 +144,19 @@ export class UsersService {
         notifiChange: true,
         notifResponse: true,
         role,
+        provider: provider ?? null,
       },
       update: {},
     });
+
+    // 가입 경로가 비어 있는 기존 회원은 이번 로그인 경로로 채움 (최초 1회)
+    if (provider && !user.provider) {
+      return this.prisma.user.update({
+        where: { idx: user.idx },
+        data: { provider },
+      });
+    }
+    return user;
   }
 
   addPoint(

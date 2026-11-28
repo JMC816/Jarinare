@@ -29,6 +29,10 @@ const mockPrisma = () => ({
     findUnique: jest.fn().mockResolvedValue(null),
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   },
+  user: {
+    findMany: jest.fn().mockResolvedValue([]),
+    findUnique: jest.fn().mockResolvedValue(null),
+  },
 });
 
 describe("AuditService", () => {
@@ -126,6 +130,18 @@ describe("AuditService", () => {
       expect(res.totalPages).toBe(1);
       expect(res.total).toBe(1);
       expect(res.items).toHaveLength(1);
+    });
+
+    it("처리 어드민 이름과 after 를 함께 반환한다", async () => {
+      prisma.adminAuditLog.findMany.mockResolvedValueOnce([
+        makeRow({ after: { amount: 1000, reason: "보상" } }),
+      ]);
+      prisma.adminAuditLog.count.mockResolvedValueOnce(1);
+      prisma.user.findMany.mockResolvedValueOnce([{ idx: makeRow().actorIdx, name: "관리자" }]);
+
+      const res = await service.list({});
+      expect(res.items[0].actorName).toBe("관리자");
+      expect(res.items[0].after).toEqual({ amount: 1000, reason: "보상" });
     });
 
     it("actor 필터를 where에 포함한다", async () => {

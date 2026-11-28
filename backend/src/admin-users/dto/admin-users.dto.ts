@@ -22,6 +22,11 @@ export class AdminUserListQueryDto {
   @IsIn(["active", "suspended", "withdrawn"])
   status?: string;
 
+  @ApiPropertyOptional({ enum: ["email", "kakao", "google", "github"] })
+  @IsOptional()
+  @IsIn(["email", "kakao", "google", "github"])
+  provider?: string;
+
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()
   @Type(() => Number)
@@ -57,4 +62,13 @@ export class UpdateMembershipDto {
   @IsOptional()
   @IsInt()
   membershipTierId!: number | null;
+}
+
+export class AdminUserPointHistoryQueryDto {
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
 }

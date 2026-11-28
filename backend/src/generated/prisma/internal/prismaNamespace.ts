@@ -2407,7 +2407,8 @@ export const UserScalarFieldEnum = {
   status: 'status',
   suspendedUntil: 'suspendedUntil',
   suspendReason: 'suspendReason',
-  membershipTierId: 'membershipTierId'
+  membershipTierId: 'membershipTierId',
+  provider: 'provider'
 } as const
 
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
@@ -2847,7 +2848,8 @@ export const UserOrderByRelevanceFieldEnum = {
   role: 'role',
   refreshToken: 'refreshToken',
   status: 'status',
-  suspendReason: 'suspendReason'
+  suspendReason: 'suspendReason',
+  provider: 'provider'
 } as const
 
 export type UserOrderByRelevanceFieldEnum = (typeof UserOrderByRelevanceFieldEnum)[keyof typeof UserOrderByRelevanceFieldEnum]

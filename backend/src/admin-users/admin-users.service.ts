@@ -4,9 +4,16 @@ import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { AuditService } from "../audit/audit.service";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
-import type { AdminUserListQueryDto, AdjustPointDto, SuspendUserDto, UpdateMembershipDto } from "./dto/admin-users.dto";
+import type {
+  AdminUserListQueryDto,
+  AdminUserPointHistoryQueryDto,
+  AdjustPointDto,
+  SuspendUserDto,
+  UpdateMembershipDto,
+} from "./dto/admin-users.dto";
 
 const PAGE_SIZE = 20;
+const VIEW_FULL_FIELDS = ["name", "email", "phone"];
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
@@ -27,6 +34,7 @@ function serializeUser(u: Record<string, unknown>, masked: boolean) {
     email: masked ? maskEmail(email) : email,
     name: masked ? maskName(name) : name,
     status: u.status,
+    provider: u.provider ?? null,
     suspendedUntil: u.suspendedUntil,
     suspendReason: u.suspendReason,
     membershipTierId: u.membershipTierId ? String(u.membershipTierId as bigint) : null,
@@ -47,6 +55,7 @@ export class AdminUsersService {
 
     const where: Record<string, unknown> = {};
     if (query.status) where.status = query.status;
+    if (query.provider) where.provider = query.provider;
     if (query.q) {
       const q = query.q.trim();
       const idxNum = /^\d+$/.test(q) ? BigInt(q) : null;
@@ -72,6 +81,7 @@ export class AdminUsersService {
           suspendedUntil: true,
           suspendReason: true,
           membershipTierId: true,
+          provider: true,
           createdAt: true,
         },
       }),
@@ -85,7 +95,13 @@ export class AdminUsersService {
     };
   }
 
-  async getUser(targetIdx: bigint, actor: AuthUser, ip: string | undefined, viewFull: boolean) {
+  async getUser(
+    targetIdx: bigint,
+    actor: AuthUser,
+    ip: string | undefined,
+    viewFull: boolean,
+    field?: string,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { idx: targetIdx },
       select: {
@@ -96,7 +112,9 @@ export class AdminUsersService {
         suspendedUntil: true,
         suspendReason: true,
         membershipTierId: true,
+        provider: true,
         createdAt: true,
+        point: true,
       },
     });
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
@@ -107,11 +125,39 @@ export class AdminUsersService {
         action: "user.view_full",
         targetType: "user",
         targetId: targetIdx.toString(),
+        // 원문 조회한 항목 (name | email | phone), 없으면 전체
+        after: VIEW_FULL_FIELDS.includes(field ?? "") ? { field } : undefined,
         ip,
       });
     }
 
-    return serializeUser(user as unknown as Record<string, unknown>, !viewFull);
+    return { ...serializeUser(user as unknown as Record<string, unknown>, !viewFull), point: user.point };
+  }
+
+  async listPointHistories(targetIdx: bigint, query: AdminUserPointHistoryQueryDto) {
+    const user = await this.prisma.user.findUnique({ where: { idx: targetIdx }, select: { idx: true } });
+    if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+
+    const page = query.page ?? 1;
+    const where = { userIdx: targetIdx };
+
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.pointHistory.count({ where }),
+      this.prisma.pointHistory.findMany({
+        where,
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+        orderBy: { createdAt: "desc" },
+        select: { id: true, amount: true, reason: true, createdAt: true },
+      }),
+    ]);
+
+    return {
+      data: rows.map((r) => ({ ...r, id: r.id.toString() })),
+      total,
+      page,
+      totalPages: Math.ceil(total / PAGE_SIZE),
+    };
   }
 
   async suspendUser(targetIdx: bigint, dto: SuspendUserDto, actor: AuthUser, ip: string | undefined) {
@@ -215,21 +261,46 @@ export class AdminUsersService {
   }
 
   async adjustPoints(targetIdx: bigint, dto: AdjustPointDto, actor: AuthUser, ip: string | undefined) {
-    const user = await this.prisma.user.findUnique({ where: { idx: targetIdx } });
-    if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+    if (dto.amount === 0) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, "0P 는 지급·차감할 수 없습니다.", HttpStatus.BAD_REQUEST);
+    }
 
-    // User 모델에 points 컬럼이 없으므로 감사 로그만 기록 (실제 포인트 테이블 연동 시 확장)
+    // 잔액 잠금 → 증감 → 포인트 이력 기록을 한 트랜잭션으로 처리
+    const { before, after } = await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ point: number }[]>`
+        SELECT point FROM users WHERE idx = ${targetIdx} FOR UPDATE`;
+      if (rows.length === 0) {
+        throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+      }
+      const balance = Number(rows[0].point);
+      if (balance + dto.amount < 0) {
+        throw new AppException(
+          ErrorCode.INSUFFICIENT_POINT,
+          `포인트가 부족합니다. (보유 ${balance}P, 차감 ${-dto.amount}P)`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      await tx.user.update({
+        where: { idx: targetIdx },
+        data: { point: { increment: dto.amount } },
+      });
+      await tx.pointHistory.create({
+        data: { userIdx: targetIdx, amount: dto.amount, reason: "ADMIN_ADJUST" },
+      });
+      return { before: balance, after: balance + dto.amount };
+    });
+
     this.audit.log({
       actorIdx: actor.idx,
       action: "user.point_adjust",
       targetType: "user",
       targetId: targetIdx.toString(),
-      before: null,
-      after: { amount: dto.amount, reason: dto.reason },
+      before: { point: before },
+      after: { point: after, amount: dto.amount, reason: dto.reason },
       reason: dto.reason,
       ip,
     });
 
-    return { success: true, amount: dto.amount, reason: dto.reason };
+    return { success: true, amount: dto.amount, reason: dto.reason, point: after };
   }
 }

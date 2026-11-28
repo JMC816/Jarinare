@@ -47,6 +47,9 @@ export class AuditLogItemDto {
   @ApiProperty({ example: 1 })
   actorIdx!: number;
 
+  @ApiPropertyOptional({ nullable: true, description: "처리 어드민 이름" })
+  actorName!: string | null;
+
   @ApiProperty({ example: "user.suspend" })
   action!: string;
 
@@ -64,14 +67,14 @@ export class AuditLogItemDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiPropertyOptional({ nullable: true, description: "변경 후 값" })
+  after!: unknown;
 }
 
 export class AuditLogDetailDto extends AuditLogItemDto {
   @ApiPropertyOptional({ nullable: true, description: "변경 전 값" })
   before!: unknown;
-
-  @ApiPropertyOptional({ nullable: true, description: "변경 후 값" })
-  after!: unknown;
 }
 
 export class AuditLogListResponseDto {

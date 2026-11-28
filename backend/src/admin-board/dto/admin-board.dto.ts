@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsIn, IsISO8601, IsInt, IsOptional, IsString } from "class-validator";
+import { IsBoolean, IsIn, IsISO8601, IsInt, IsOptional, IsString, Matches } from "class-validator";
 import { Type } from "class-transformer";
 
 export class AdminBoardListQueryDto {
@@ -17,6 +17,11 @@ export class AdminBoardListQueryDto {
   @IsOptional()
   @IsIn(["true", "false"])
   hidden?: string;
+
+  @ApiPropertyOptional({ description: "작성자 회원 idx 필터" })
+  @IsOptional()
+  @Matches(/^\d+$/)
+  authorIdx?: string;
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()

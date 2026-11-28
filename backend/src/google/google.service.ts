@@ -46,7 +46,7 @@ export class GoogleService {
       );
     }
 
-    const user = await this.users.ensureUser(email, name, "user");
+    const user = await this.users.ensureUser(email, name, "user", "google");
 
     const accessToken = this.jwtService.sign({
       sub: Number(user.idx),

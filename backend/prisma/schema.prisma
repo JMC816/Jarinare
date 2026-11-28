@@ -38,6 +38,7 @@ model User {
   suspendedUntil         DateTime?
   suspendReason          String?   @db.VarChar(255)
   membershipTierId       BigInt?
+  provider               String?   @db.VarChar(20) // email | kakao | google | github (최초 가입 경로)
 
   boards               Board[]
   comments             Comment[]

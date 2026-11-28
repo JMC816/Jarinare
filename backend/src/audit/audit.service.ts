@@ -97,14 +97,27 @@ export class AuditService {
           reason: true,
           ip: true,
           createdAt: true,
+          after: true,
         },
       }),
       this.prisma.adminAuditLog.count({ where }),
     ]);
 
+    // 처리 어드민 이름 조회 (감사 로그 ↔ users 관계 없음 → 별도 조회)
+    const actorIdxs = [...new Set(rows.map((r) => r.actorIdx))];
+    const actors = actorIdxs.length
+      ? await this.prisma.user.findMany({
+          where: { idx: { in: actorIdxs } },
+          select: { idx: true, name: true },
+        })
+      : [];
+    const actorNameMap = new Map(actors.map((a) => [a.idx.toString(), a.name]));
+
     const items: AuditLogItemDto[] = rows.map((r) => ({
       id: r.id.toString(),
       actorIdx: Number(r.actorIdx),
+      actorName: actorNameMap.get(r.actorIdx.toString()) ?? null,
+      after: r.after,
       action: r.action,
       targetType: r.targetType,
       targetId: r.targetId,
@@ -121,9 +134,14 @@ export class AuditService {
       where: { id: BigInt(id) },
     });
     if (!row) throw new NotFoundException("감사 로그를 찾을 수 없습니다.");
+    const actor = await this.prisma.user.findUnique({
+      where: { idx: row.actorIdx },
+      select: { name: true },
+    });
     return {
       id: row.id.toString(),
       actorIdx: Number(row.actorIdx),
+      actorName: actor?.name ?? null,
       action: row.action,
       targetType: row.targetType,
       targetId: row.targetId,

@@ -44,6 +44,7 @@ export class AdminBoardService {
     const where: Record<string, unknown> = {};
     if (query.type) where.type = query.type;
     if (query.hidden !== undefined) where.isHidden = query.hidden === "true";
+    if (query.authorIdx) where.authorIdx = BigInt(query.authorIdx);
     if (query.q) {
       where.OR = [
         { title: { contains: query.q } },

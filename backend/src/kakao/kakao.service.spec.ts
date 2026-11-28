@@ -112,6 +112,7 @@ describe("KakaoService", () => {
       "k@example.com",
       "카카오유저",
       "user",
+      "kakao",
     );
     expect(jwtService.sign).toHaveBeenCalledWith(
       expect.objectContaining({ email: "k@example.com", role: "user" }),

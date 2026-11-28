@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { IsIn, IsInt, IsOptional, IsString } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, Matches } from "class-validator";
 import { Type } from "class-transformer";
 
 export class ReservationListQueryDto {
@@ -12,6 +12,11 @@ export class ReservationListQueryDto {
   @IsOptional()
   @IsIn(["active", "canceled"])
   status?: string;
+
+  @ApiPropertyOptional({ description: "예매자 회원 idx 필터" })
+  @IsOptional()
+  @Matches(/^\d+$/)
+  userIdx?: string;
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()

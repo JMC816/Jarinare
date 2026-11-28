@@ -129,7 +129,7 @@ export class KakaoService {
       );
     }
 
-    const user = await this.users.ensureUser(email, name, "user");
+    const user = await this.users.ensureUser(email, name, "user", "kakao");
 
     const accessToken = this.jwtService.sign({
       sub: Number(user.idx),

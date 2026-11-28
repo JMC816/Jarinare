@@ -51,6 +51,8 @@ export class AdminReservationService {
       where.canceledAt = { not: ACTIVE };
     }
 
+    if (query.userIdx) where.userIdx = BigInt(query.userIdx);
+
     if (query.q) {
       const q = query.q.trim();
       const idxNum = /^\d+$/.test(q) ? BigInt(q) : null;
@@ -69,7 +71,7 @@ export class AdminReservationService {
         orderBy: { createdAt: "desc" },
         include: {
           user: { select: { name: true, email: true } },
-          trip: { select: { trainNo: true, depName: true, arrName: true } },
+          trip: { select: { trainNo: true, depName: true, arrName: true, arrPlandTime: true } },
         },
       }),
     ]);

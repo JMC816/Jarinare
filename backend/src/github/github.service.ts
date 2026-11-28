@@ -45,7 +45,7 @@ export class GithubService {
     const accessToken = await this.exchangeToken(dto);
     const { email, name } = await this.getUserInfo(accessToken);
 
-    const user = await this.users.ensureUser(email, name ?? undefined, "user");
+    const user = await this.users.ensureUser(email, name ?? undefined, "user", "github");
 
     const jwtToken = this.jwtService.sign({
       sub: Number(user.idx),

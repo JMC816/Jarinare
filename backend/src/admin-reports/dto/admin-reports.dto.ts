@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsIn, IsInt, IsOptional, IsPositive, IsString, MaxLength, MinLength } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsPositive, IsString, Matches, MaxLength, MinLength } from "class-validator";
 import { Type } from "class-transformer";
 
 export class ReportListQueryDto {
@@ -7,6 +7,11 @@ export class ReportListQueryDto {
   @IsOptional()
   @IsIn(["RECEIVED", "REVIEWING", "RESOLVED", "REJECTED"])
   status?: string;
+
+  @ApiPropertyOptional({ description: "피신고 회원 idx — 회원 본인 + 작성 게시글·후기·댓글에 대한 신고" })
+  @IsOptional()
+  @Matches(/^\d+$/)
+  targetUserIdx?: string;
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()

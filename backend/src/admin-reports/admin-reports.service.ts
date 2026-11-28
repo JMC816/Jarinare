@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import type { Prisma } from "../generated/prisma/client";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { AuditService } from "../audit/audit.service";
@@ -49,7 +50,23 @@ export class AdminReportsService {
   async listReports(query: ReportListQueryDto) {
     const page = query.page ?? 1;
     const skip = (page - 1) * PAGE_SIZE;
-    const where = query.status ? { status: query.status } : {};
+    const where: Prisma.ReportWhereInput = query.status ? { status: query.status } : {};
+
+    // 피신고 회원 필터 — 회원 본인 + 작성한 게시글·후기·댓글 대상 신고
+    if (query.targetUserIdx) {
+      const userIdx = BigInt(query.targetUserIdx);
+      const [boards, comments] = await Promise.all([
+        this.prisma.board.findMany({ where: { authorIdx: userIdx }, select: { id: true } }),
+        this.prisma.comment.findMany({ where: { authorIdx: userIdx }, select: { id: true } }),
+      ]);
+      const boardIds = boards.map((b) => b.id);
+      const commentIds = comments.map((c) => c.id);
+      where.OR = [
+        { targetType: "user", targetId: userIdx },
+        ...(boardIds.length ? [{ targetType: { in: ["board", "review"] }, targetId: { in: boardIds } }] : []),
+        ...(commentIds.length ? [{ targetType: "comment", targetId: { in: commentIds } }] : []),
+      ];
+    }
 
     const [total, reports] = await this.prisma.$transaction([
       this.prisma.report.count({ where }),

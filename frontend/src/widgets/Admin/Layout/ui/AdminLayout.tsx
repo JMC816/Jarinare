@@ -8,6 +8,81 @@ import { useCurrentUser } from '@/features/Auth/hooks/useCurrentUser';
 import { useAdminLogout } from '@/features/Admin/Login/hooks/useAdminLogout';
 import { useProfileDropdown } from '@/features/Admin/Login/hooks/useProfileDropdown';
 
+/* 메뉴별 아이콘 (path 기준, stroke = currentColor) */
+const NAV_ICONS: Record<string, React.ReactNode> = {
+  '/admin/dashboard': (
+    <>
+      <rect x="3" y="3" width="7" height="9" rx="1" />
+      <rect x="14" y="3" width="7" height="5" rx="1" />
+      <rect x="14" y="12" width="7" height="9" rx="1" />
+      <rect x="3" y="16" width="7" height="5" rx="1" />
+    </>
+  ),
+  '/admin/users': (
+    <>
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  '/admin/reports': (
+    <>
+      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+      <line x1="4" y1="22" x2="4" y2="15" />
+    </>
+  ),
+  '/admin/reservations': (
+    <>
+      <path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6z" />
+      <line x1="13" y1="4" x2="13" y2="20" strokeDasharray="2 2" />
+    </>
+  ),
+  '/admin/board': (
+    <>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="8" y1="13" x2="16" y2="13" />
+      <line x1="8" y1="17" x2="13" y2="17" />
+    </>
+  ),
+  '/admin/membership': (
+    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+  ),
+  '/admin/card-discount': (
+    <>
+      <rect x="1" y="4" width="22" height="16" rx="2" />
+      <line x1="1" y1="10" x2="23" y2="10" />
+      <line x1="5" y1="15" x2="9" y2="15" />
+    </>
+  ),
+  '/admin/notifications': (
+    <>
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </>
+  ),
+  '/admin/scheduler': (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </>
+  ),
+  '/admin/audit': (
+    <>
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+      <rect x="8" y="2" width="8" height="4" rx="1" />
+      <polyline points="9 14 11 16 15 12" />
+    </>
+  ),
+  '/admin/roles': (
+    <>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <polyline points="9 12 11 14 15 10" />
+    </>
+  ),
+};
+
 const NAV_ITEMS: { label: string; path: string; permission: string }[] = [
   { label: '대시보드',    path: '/admin/dashboard',     permission: 'dashboard:read' },
   { label: '회원',        path: '/admin/users',          permission: 'user:read' },
@@ -102,7 +177,19 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                     active ? 'bg-lightBlue text-blue' : 'text-gray-500 hover:bg-gray-100'
                   }`}
                 >
-                  <span className={`h-4 w-4 shrink-0 ${active ? 'bg-blue' : 'bg-gray-200'}`} style={{ borderRadius: 3 }} />
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`shrink-0 ${active ? 'text-blue' : 'text-gray-400'}`}
+                  >
+                    {NAV_ICONS[path]}
+                  </svg>
                   <span className="text-sm font-semibold">{label}</span>
                 </Link>
               );

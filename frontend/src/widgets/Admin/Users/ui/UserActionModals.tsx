@@ -24,6 +24,10 @@ const Overlay = ({ onClose, children }: OverlayProps) => (
 );
 
 /* ───────────── 정지 모달 ───────────── */
+/** datetime-local 입력용 현재 시각 (YYYY-MM-DDTHH:mm, 로컬 시간) */
+const toLocalInputValue = (d: Date) =>
+  new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
 interface SuspendModalProps {
   onClose: () => void;
   onConfirm: (until: string, reason: string) => void;
@@ -34,8 +38,10 @@ export const SuspendModal = ({ onClose, onConfirm, isPending }: SuspendModalProp
   const [until, setUntil] = useState('');
   const [reason, setReason] = useState('');
 
+  const isPast = !!until && new Date(until).getTime() <= Date.now();
+
   const handleSubmit = () => {
-    if (!until || !reason.trim()) return;
+    if (!until || isPast || !reason.trim()) return;
     onConfirm(new Date(until).toISOString(), reason.trim());
   };
 
@@ -48,9 +54,13 @@ export const SuspendModal = ({ onClose, onConfirm, isPending }: SuspendModalProp
           <input
             type="datetime-local"
             value={until}
+            min={toLocalInputValue(new Date())}
             onChange={(e) => setUntil(e.target.value)}
             className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-red"
           />
+          {isPast && (
+            <p className="mt-1 text-xs text-red">정지 종료일시는 현재 이후여야 해요.</p>
+          )}
         </div>
         <div>
           <label className="mb-1 block text-xs text-gray-500">정지 사유</label>
@@ -72,7 +82,7 @@ export const SuspendModal = ({ onClose, onConfirm, isPending }: SuspendModalProp
         </button>
         <button
           onClick={handleSubmit}
-          disabled={isPending || !until || !reason.trim()}
+          disabled={isPending || !until || isPast || !reason.trim()}
           className="rounded-md bg-red px-4 py-2 text-sm font-medium text-white hover:bg-red/90 disabled:opacity-50"
         >
           {isPending ? '처리 중...' : '정지'}

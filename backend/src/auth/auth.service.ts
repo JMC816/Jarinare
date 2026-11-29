@@ -1,10 +1,15 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import { randomBytes } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import { AppConfigService } from "../config/app-config.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { User } from "../generated/prisma/client";
 import { checkSuspension } from "./helpers/check-suspension";
+
+/** 리프레시 토큰을 액세스 토큰에 담을 세션 식별자(sid)로 변환 — 원문 노출 방지용 해시 */
+export function toSessionId(refreshToken: string): string {
+  return createHash("sha256").update(refreshToken).digest("hex").slice(0, 32);
+}
 
 export interface TokenPair {
   accessToken: string;
@@ -22,12 +27,14 @@ export class AuthService {
   generateAccessToken(
     user: Pick<User, "idx" | "email" | "role">,
     adminRoleCode?: string | null,
+    sid?: string,
   ): string {
     return this.jwtService.sign({
       sub: Number(user.idx),
       email: user.email,
       role: user.role,
       ...(adminRoleCode ? { adminRoleCode } : {}),
+      ...(sid ? { sid } : {}),
     });
   }
 
@@ -42,8 +49,9 @@ export class AuthService {
       });
       adminRoleCode = role?.code ?? null;
     }
-    const accessToken = this.generateAccessToken(user, adminRoleCode);
+    // 리프레시 토큰과 묶인 액세스 토큰 발급 — 리프레시 토큰이 무효화되면 액세스 토큰도 즉시 무효
     const refreshToken = await this.createRefreshToken(user.idx);
+    const accessToken = this.generateAccessToken(user, adminRoleCode, toSessionId(refreshToken));
     return { accessToken, refreshToken };
   }
 

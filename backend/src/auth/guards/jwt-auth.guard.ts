@@ -12,6 +12,7 @@ import { AuthUser, UserRole } from "../interfaces/auth-user.interface";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AppException } from "../../common/errors/app.exception";
 import { checkSuspension } from "../helpers/check-suspension";
+import { toSessionId } from "../auth.service";
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -41,6 +42,7 @@ export class JwtAuthGuard implements CanActivate {
         email: string;
         role: string;
         adminRoleCode?: string;
+        sid?: string;
       }>(token);
       const knownRoles: UserRole[] = [
         "user", "cs", "marketer", "operator", "super_admin",
@@ -51,8 +53,15 @@ export class JwtAuthGuard implements CanActivate {
 
       const dbUser = await this.prisma.user.findUnique({
         where: { idx: BigInt(payload.sub) },
-        select: { status: true, suspendedUntil: true },
+        select: { status: true, suspendedUntil: true, refreshToken: true },
       });
+      // 세션 무효화 확인 — 강제 로그아웃·로그아웃으로 리프레시 토큰이 바뀌면 거부 (sid 없는 소셜 토큰은 제외)
+      if (
+        payload.sid &&
+        (!dbUser?.refreshToken || toSessionId(dbUser.refreshToken) !== payload.sid)
+      ) {
+        throw new UnauthorizedException("세션이 만료되었습니다.");
+      }
       if (dbUser) {
         await checkSuspension(
           { idx: BigInt(payload.sub), status: dbUser.status, suspendedUntil: dbUser.suspendedUntil },

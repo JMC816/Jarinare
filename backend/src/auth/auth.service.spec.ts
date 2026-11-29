@@ -45,7 +45,7 @@ describe("AuthService.rotateRefreshToken — 정지 차단", () => {
     const prisma = makeMockPrisma(baseUser);
     const jwtService = { sign: jest.fn().mockReturnValue("access-token") } as any;
     const config = { refreshTokenExpiresDays: 30 } as any;
-    service = new AuthService(prisma as any, jwtService, config);
+    service = new AuthService(prisma as any, jwtService, config, { log: jest.fn() } as any);
     mockCheckSuspension.mockReset();
   });
 

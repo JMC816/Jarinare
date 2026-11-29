@@ -48,6 +48,7 @@ export class DashboardService {
     const SETTINGS_STALE_THRESHOLDS: Record<string, number> = {
       "seat-change-expire": 10 * 60 * 1000, // 10분 (분 1회)
       "seat-hold-expire":   10 * 60 * 1000, // 10분 (분 1회)
+      "user-suspend-expire": 10 * 60 * 1000, // 10분 (분 1회)
     };
 
     const [

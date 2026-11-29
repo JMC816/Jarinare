@@ -21,6 +21,7 @@ import { UsersService } from "../users/users.service";
 import { AppConfigService } from "../config/app-config.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { checkSuspension } from "./helpers/check-suspension";
+import { AuditService } from "../audit/audit.service";
 
 const REFRESH_TOKEN_COOKIE = "refresh_token";
 
@@ -32,6 +33,7 @@ export class OAuthController {
     private readonly authService: AuthService,
     private readonly config: AppConfigService,
     private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
   ) {}
 
   private setRefreshCookie(res: Response, token: string) {
@@ -98,7 +100,7 @@ export class OAuthController {
       );
     }
 
-    await checkSuspension(user, this.prisma);
+    await checkSuspension(user, this.prisma, this.audit);
 
     const { accessToken, refreshToken } =
       await this.authService.generateTokenPair(user);

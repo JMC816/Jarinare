@@ -1,8 +1,10 @@
-import { HttpStatus, Injectable } from "@nestjs/common";
+import { HttpStatus, Injectable, Logger } from "@nestjs/common";
+import { Cron, CronExpression } from "@nestjs/schedule";
 import { PrismaService } from "../prisma/prisma.service";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { AuditService } from "../audit/audit.service";
+import { releaseExpiredSuspension } from "../auth/helpers/check-suspension";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import type {
   AdminUserListQueryDto,
@@ -14,6 +16,7 @@ import type {
 
 const PAGE_SIZE = 20;
 const VIEW_FULL_FIELDS = ["name", "email", "phone"];
+const SUSPEND_EXPIRE_JOB = "user-suspend-expire";
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
@@ -44,10 +47,59 @@ function serializeUser(u: Record<string, unknown>, masked: boolean) {
 
 @Injectable()
 export class AdminUsersService {
+  private readonly logger = new Logger(AdminUsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {}
+
+  /** 정지 종료일시가 지난 회원을 해제하고 해제 건수를 반환 (무기한 정지는 대상 아님) */
+  async releaseExpiredSuspensions(): Promise<number> {
+    const expired = await this.prisma.user.findMany({
+      where: { status: "suspended", suspendedUntil: { lte: new Date() } },
+      select: { idx: true, status: true, suspendedUntil: true, suspendReason: true },
+    });
+    let released = 0;
+    for (const u of expired) {
+      if (await releaseExpiredSuspension(u, this.prisma, this.audit)) released++;
+    }
+    return released;
+  }
+
+  @Cron(CronExpression.EVERY_MINUTE)
+  private async runSuspendExpireCron(): Promise<void> {
+    try {
+      await this.releaseExpiredSuspensions();
+    } catch (e) {
+      const ymd = new Date()
+        .toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })
+        .replace(/-/g, "");
+      this.logger.warn(`정지 만료 해제 실패: ${String(e)}`);
+      await this.prisma.schedulerRunLog
+        .create({
+          data: {
+            jobName: SUSPEND_EXPIRE_JOB,
+            status: "FAILED",
+            startYmd: ymd,
+            endYmd: ymd,
+            startedAt: new Date(),
+            endedAt: new Date(),
+            errorMessage: e instanceof Error ? e.message : String(e),
+          },
+        })
+        .catch((err) => this.logger.warn(`${SUSPEND_EXPIRE_JOB} 실패 로그 기록 실패: ${String(err)}`));
+      return;
+    }
+    // 잡 성공 시 lastSuccessAt 갱신 (로그 행 미생성)
+    await this.prisma.schedulerJobSetting
+      .upsert({
+        where: { name: SUSPEND_EXPIRE_JOB },
+        update: { lastSuccessAt: new Date() },
+        create: { name: SUSPEND_EXPIRE_JOB, lastSuccessAt: new Date() },
+      })
+      .catch((e) => this.logger.warn(`${SUSPEND_EXPIRE_JOB} lastSuccessAt 갱신 실패: ${String(e)}`));
+  }
 
   async listUsers(query: AdminUserListQueryDto) {
     const page = query.page ?? 1;
@@ -166,6 +218,14 @@ export class AdminUsersService {
 
     const before = { status: user.status, suspendedUntil: user.suspendedUntil, suspendReason: user.suspendReason };
     const until = new Date(dto.until);
+    // 과거 종료일시 거부 — 즉시 자동 해제되고 해제 기록이 정지보다 앞서 찍히는 것을 방지
+    if (until.getTime() <= Date.now()) {
+      throw new AppException(
+        ErrorCode.INVALID_SUSPEND_UNTIL,
+        "정지 종료일시는 현재 이후여야 합니다.",
+        HttpStatus.BAD_REQUEST,
+      );
+    }
 
     await this.prisma.user.update({
       where: { idx: targetIdx },

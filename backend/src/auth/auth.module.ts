@@ -5,6 +5,7 @@ import { AppConfigService } from "../config/app-config.service";
 import { ConfigModule } from "../config/config.module";
 import { UsersModule } from "../users/users.module";
 import { PrismaModule } from "../prisma/prisma.module";
+import { AuditModule } from "../audit/audit.module";
 import { RolePermissionsModule } from "../role-permissions/role-permissions.module";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { PermissionsGuard } from "./guards/permissions.guard";
@@ -16,6 +17,7 @@ import { AuthService } from "./auth.service";
     UsersModule,
     PrismaModule,
     RolePermissionsModule,
+    AuditModule,
     JwtModule.registerAsync({
       global: true,
       imports: [ConfigModule],

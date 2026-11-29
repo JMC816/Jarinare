@@ -38,7 +38,7 @@ function makeController() {
   const config = { refreshTokenExpiresDays: 30 } as any;
   const prisma = {} as any;
 
-  const controller = new OAuthController(usersService, authService, config, prisma);
+  const controller = new OAuthController(usersService, authService, config, prisma, { log: jest.fn() } as any);
   return { controller, usersService, authService };
 }
 

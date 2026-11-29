@@ -144,6 +144,15 @@ describe("AuditService", () => {
       expect(res.items[0].after).toEqual({ amount: 1000, reason: "보상" });
     });
 
+    it("시스템(actorIdx 0) 기록은 처리자 이름을 '시스템'으로 반환한다", async () => {
+      prisma.adminAuditLog.findMany.mockResolvedValueOnce([makeRow({ actorIdx: 0n })]);
+      prisma.adminAuditLog.count.mockResolvedValueOnce(1);
+      prisma.user.findMany.mockResolvedValueOnce([]);
+
+      const res = await service.list({});
+      expect(res.items[0].actorName).toBe("시스템");
+    });
+
     it("actor 필터를 where에 포함한다", async () => {
       prisma.adminAuditLog.findMany.mockResolvedValueOnce([]);
       prisma.adminAuditLog.count.mockResolvedValueOnce(0);

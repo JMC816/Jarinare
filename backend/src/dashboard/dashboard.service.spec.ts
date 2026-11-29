@@ -61,6 +61,7 @@ const allLogsRecent = [
 const allSettingsRecent = [
   { name: "seat-change-expire", lastSuccessAt: new Date(T.getTime() - 1 * M) },
   { name: "seat-hold-expire",   lastSuccessAt: new Date(T.getTime() - 1 * M) },
+  { name: "user-suspend-expire", lastSuccessAt: new Date(T.getTime() - 1 * M) },
 ];
 
 // ─────────────────────────────────────────────

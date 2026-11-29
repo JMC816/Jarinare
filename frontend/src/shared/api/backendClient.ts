@@ -83,9 +83,14 @@ backendClient.interceptors.response.use(
     } catch (refreshError) {
       processQueue(null, refreshError);
       localStorage.removeItem(ACCESS_TOKEN_KEY);
+      // 어드민 경로면 어드민 로그인으로, 정지 계정이면 안내 쿼리 추가
+      const loginPath = window.location.pathname.startsWith('/admin') ? '/admin/login' : '/auth/login';
+      const suspended =
+        axios.isAxiosError(refreshError) &&
+        refreshError.response?.data?.code === 'ACCOUNT_SUSPENDED';
       // 이미 로그인 페이지면 재리다이렉트 금지 (무한 루프 방지)
-      if (window.location.pathname !== '/auth/login') {
-        window.location.href = '/auth/login';
+      if (window.location.pathname !== loginPath) {
+        window.location.href = suspended ? `${loginPath}?suspended=1` : loginPath;
       }
       return Promise.reject(refreshError);
     } finally {

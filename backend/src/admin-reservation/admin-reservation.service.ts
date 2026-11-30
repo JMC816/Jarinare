@@ -70,7 +70,6 @@ export class AdminReservationService {
         take: PAGE_SIZE,
         orderBy: { createdAt: "desc" },
         include: {
-          user: { select: { name: true, email: true } },
           trip: { select: { trainNo: true, depName: true, arrName: true, arrPlandTime: true } },
         },
       }),
@@ -88,7 +87,6 @@ export class AdminReservationService {
     const reservation = await this.prisma.reservation.findUnique({
       where: { id },
       include: {
-        user: { select: { name: true, email: true } },
         trip: { select: { trainNo: true, depName: true, arrName: true, adultcharge: true } },
       },
     });

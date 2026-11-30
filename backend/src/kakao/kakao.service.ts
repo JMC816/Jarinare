@@ -1,16 +1,13 @@
 import { HttpStatus, Injectable, Logger } from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
 import axios, { isAxiosError } from "axios";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import { AuthService, type TokenPair } from "../auth/auth.service";
 import { AppConfigService } from "../config/app-config.service";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { UsersService } from "../users/users.service";
 import { KakaoTokenDto } from "./dto/kakao-token.dto";
-import {
-  KakaoLoginResponseDto,
-  KakaoTokenResponseDto,
-} from "./dto/kakao-response.dto";
+import { KakaoTokenResponseDto } from "./dto/kakao-response.dto";
 
 const KAKAO_TOKEN_URL = "https://kauth.kakao.com/oauth/token";
 const KAKAO_USER_URL = "https://kapi.kakao.com/v2/user/me";
@@ -38,7 +35,7 @@ export class KakaoService {
 
   constructor(
     private readonly config: AppConfigService,
-    private readonly jwtService: JwtService,
+    private readonly authService: AuthService,
     private readonly users: UsersService,
   ) {}
 
@@ -97,7 +94,7 @@ export class KakaoService {
     };
   }
 
-  async login(dto: KakaoTokenDto): Promise<KakaoLoginResponseDto> {
+  async login(dto: KakaoTokenDto): Promise<TokenPair> {
     const token = await this.exchangeToken(dto);
     const payload = await this.verifyIdToken(token.id_token);
 
@@ -131,13 +128,7 @@ export class KakaoService {
 
     const user = await this.users.ensureUser(email, name, "user", "kakao");
 
-    const accessToken = this.jwtService.sign({
-      sub: Number(user.idx),
-      email: user.email,
-      role: user.role,
-    });
-
-    return { accessToken };
+    return this.authService.generateTokenPair(user);
   }
 
   async verifyIdToken(idToken: string, nonce?: string): Promise<JWTPayload> {

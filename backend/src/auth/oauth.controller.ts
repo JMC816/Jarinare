@@ -21,9 +21,12 @@ import { UsersService } from "../users/users.service";
 import { AppConfigService } from "../config/app-config.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { checkSuspension } from "./helpers/check-suspension";
+import {
+  REFRESH_TOKEN_COOKIE,
+  clearRefreshCookie,
+  setRefreshCookie,
+} from "./helpers/refresh-cookie";
 import { AuditService } from "../audit/audit.service";
-
-const REFRESH_TOKEN_COOKIE = "refresh_token";
 
 @ApiTags("oauth")
 @Controller("oauth")
@@ -35,20 +38,6 @@ export class OAuthController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {}
-
-  private setRefreshCookie(res: Response, token: string) {
-    res.cookie(REFRESH_TOKEN_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "strict",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: this.config.refreshTokenExpiresDays * 24 * 60 * 60 * 1000,
-      path: "/",
-    });
-  }
-
-  private clearRefreshCookie(res: Response) {
-    res.clearCookie(REFRESH_TOKEN_COOKIE, { path: "/" });
-  }
 
   @Public()
   @Post("signup")
@@ -73,7 +62,7 @@ export class OAuthController {
 
     const { accessToken, refreshToken } =
       await this.authService.generateTokenPair(user);
-    this.setRefreshCookie(res, refreshToken);
+    setRefreshCookie(res, refreshToken, this.config.refreshTokenExpiresDays);
     return { accessToken, user: await this.usersService.toProfilePublic(user) };
   }
 
@@ -104,7 +93,7 @@ export class OAuthController {
 
     const { accessToken, refreshToken } =
       await this.authService.generateTokenPair(user);
-    this.setRefreshCookie(res, refreshToken);
+    setRefreshCookie(res, refreshToken, this.config.refreshTokenExpiresDays);
     return { accessToken, user: await this.usersService.toProfilePublic(user) };
   }
 
@@ -120,7 +109,7 @@ export class OAuthController {
 
     const { accessToken, refreshToken } =
       await this.authService.rotateRefreshToken(oldToken);
-    this.setRefreshCookie(res, refreshToken);
+    setRefreshCookie(res, refreshToken, this.config.refreshTokenExpiresDays);
     return { accessToken };
   }
 
@@ -133,6 +122,6 @@ export class OAuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     if (token) await this.authService.revokeRefreshToken(token);
-    this.clearRefreshCookie(res);
+    clearRefreshCookie(res);
   }
 }

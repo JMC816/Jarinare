@@ -109,7 +109,7 @@ describe("JwtAuthGuard — 세션(sid) 무효화", () => {
     await expect(guard.canActivate(mockContext("t"))).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it("sid 가 없는 토큰(소셜 로그인·배포 전 발급)은 리프레시 토큰과 무관하게 통과한다", async () => {
+  it("sid 가 없는 토큰(배포 전 발급)은 리프레시 토큰과 무관하게 통과한다", async () => {
     mockJwtService.verifyAsync.mockResolvedValue(payload());
     mockPrisma.user.findUnique.mockResolvedValue({
       status: "active", suspendedUntil: null, suspendReason: null, refreshToken: null,

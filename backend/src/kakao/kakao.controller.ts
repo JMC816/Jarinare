@@ -1,6 +1,9 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from "@nestjs/common";
+import { Body, Controller, HttpCode, HttpStatus, Post, Res } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { Response } from "express";
 import { Public } from "../auth/decorators/public.decorator";
+import { setRefreshCookie } from "../auth/helpers/refresh-cookie";
+import { AppConfigService } from "../config/app-config.service";
 import {
   KakaoLoginResponseDto,
   KakaoTokenResponseDto,
@@ -11,7 +14,10 @@ import { KakaoService } from "./kakao.service";
 @ApiTags("auth-kakao")
 @Controller("oauth/kakao")
 export class KakaoController {
-  constructor(private readonly kakaoService: KakaoService) {}
+  constructor(
+    private readonly kakaoService: KakaoService,
+    private readonly config: AppConfigService,
+  ) {}
 
   @Public()
   @Post("token")
@@ -35,7 +41,12 @@ export class KakaoController {
       "id_token 을 검증한 뒤 JWT 액세스 토큰을 발급하고, 사용자 기본 데이터를 보장한다.",
   })
   @ApiOkResponse({ type: KakaoLoginResponseDto })
-  login(@Body() dto: KakaoTokenDto): Promise<KakaoLoginResponseDto> {
-    return this.kakaoService.login(dto);
+  async login(
+    @Body() dto: KakaoTokenDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<KakaoLoginResponseDto> {
+    const { accessToken, refreshToken } = await this.kakaoService.login(dto);
+    setRefreshCookie(res, refreshToken, this.config.refreshTokenExpiresDays);
+    return { accessToken };
   }
 }

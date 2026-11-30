@@ -57,7 +57,7 @@ export class JwtAuthGuard implements CanActivate {
         where: { idx: BigInt(payload.sub) },
         select: { status: true, suspendedUntil: true, suspendReason: true, refreshToken: true },
       });
-      // 세션 무효화 확인 — 강제 로그아웃·로그아웃으로 리프레시 토큰이 바뀌면 거부 (sid 없는 소셜 토큰은 제외)
+      // 세션 무효화 확인 — 강제 로그아웃·로그아웃으로 리프레시 토큰이 바뀌면 거부 (sid 도입 전에 발급된 토큰은 제외)
       if (
         payload.sid &&
         (!dbUser?.refreshToken || toSessionId(dbUser.refreshToken) !== payload.sid)

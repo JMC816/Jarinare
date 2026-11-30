@@ -18,7 +18,7 @@ const verify = jwtVerify as unknown as jest.Mock;
 
 describe("KakaoService", () => {
   let config: Record<string, unknown>;
-  let jwtService: { sign: jest.Mock };
+  let authService: { generateTokenPair: jest.Mock };
   let users: { ensureUser: jest.Mock };
   let service: KakaoService;
 
@@ -31,7 +31,12 @@ describe("KakaoService", () => {
       kakaoAllowedRedirectUris: ["https://ok.example.com/callback"],
       trainApiTimeoutMs: 5000,
     };
-    jwtService = { sign: jest.fn().mockReturnValue("jwt-access-token") };
+    authService = {
+      generateTokenPair: jest.fn().mockResolvedValue({
+        accessToken: "jwt-access-token",
+        refreshToken: "refresh-token",
+      }),
+    };
     users = {
       ensureUser: jest.fn().mockResolvedValue({
         idx: BigInt(9999),
@@ -41,7 +46,7 @@ describe("KakaoService", () => {
     };
     service = new KakaoService(
       config as never,
-      jwtService as never,
+      authService as never,
       users as never,
     );
   });
@@ -99,7 +104,7 @@ describe("KakaoService", () => {
     }
   });
 
-  it("login: id_token 검증 후 JWT 발급 및 사용자 생성", async () => {
+  it("login: id_token 검증 후 토큰 쌍 발급 및 사용자 생성", async () => {
     post.mockResolvedValue({
       data: { access_token: "AT", id_token: "IT", token_type: "bearer" },
     });
@@ -107,14 +112,17 @@ describe("KakaoService", () => {
       payload: { sub: "9999", nickname: "카카오유저", email: "k@example.com" },
     });
     const result = await service.login(validDto);
-    expect(result).toEqual({ accessToken: "jwt-access-token" });
+    expect(result).toEqual({
+      accessToken: "jwt-access-token",
+      refreshToken: "refresh-token",
+    });
     expect(users.ensureUser).toHaveBeenCalledWith(
       "k@example.com",
       "카카오유저",
       "user",
       "kakao",
     );
-    expect(jwtService.sign).toHaveBeenCalledWith(
+    expect(authService.generateTokenPair).toHaveBeenCalledWith(
       expect.objectContaining({ email: "k@example.com", role: "user" }),
     );
   });

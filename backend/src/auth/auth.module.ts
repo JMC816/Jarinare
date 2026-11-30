@@ -34,5 +34,7 @@ import { AuthService } from "./auth.service";
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
+  // 소셜 로그인(카카오·구글·깃허브)에서 토큰 발급에 재사용한다.
+  exports: [AuthService],
 })
 export class AuthModule {}

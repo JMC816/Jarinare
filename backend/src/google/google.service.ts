@@ -1,13 +1,12 @@
 import { HttpStatus, Injectable, Logger } from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
 import axios, { isAxiosError } from "axios";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import { AuthService, type TokenPair } from "../auth/auth.service";
 import { AppConfigService } from "../config/app-config.service";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { UsersService } from "../users/users.service";
 import { GoogleLoginDto } from "./dto/google-login.dto";
-import { GoogleLoginResponseDto } from "./dto/google-response.dto";
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_ISSUER = "https://accounts.google.com";
@@ -27,11 +26,11 @@ export class GoogleService {
 
   constructor(
     private readonly config: AppConfigService,
-    private readonly jwtService: JwtService,
+    private readonly authService: AuthService,
     private readonly users: UsersService,
   ) {}
 
-  async login(dto: GoogleLoginDto): Promise<GoogleLoginResponseDto> {
+  async login(dto: GoogleLoginDto): Promise<TokenPair> {
     const idToken = await this.exchangeToken(dto);
     const payload = await this.verifyIdToken(idToken);
 
@@ -48,13 +47,7 @@ export class GoogleService {
 
     const user = await this.users.ensureUser(email, name, "user", "google");
 
-    const accessToken = this.jwtService.sign({
-      sub: Number(user.idx),
-      email: user.email,
-      role: user.role,
-    });
-
-    return { accessToken };
+    return this.authService.generateTokenPair(user);
   }
 
   private async exchangeToken(dto: GoogleLoginDto): Promise<string> {

@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Request } from "express";
 import { Permissions } from "../auth/decorators/permissions.decorator";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
+import { parseUserIdxParam } from "../common/helpers/parse-user-idx";
 import { AdminUsersService } from "./admin-users.service";
 import {
   AdminUserListQueryDto,
@@ -44,28 +45,28 @@ export class AdminUsersController {
     @Req() req: Request & { user: AuthUser },
   ) {
     const ip = req.ip;
-    return this.adminUsers.getUser(BigInt(idx), req.user, ip, full === "1", field);
+    return this.adminUsers.getUser(parseUserIdxParam(idx), req.user, ip, full === "1", field);
   }
 
   @Get(":idx/points")
   @ApiOperation({ summary: "회원 포인트 적립·차감 이력 조회" })
   @Permissions("user:read")
   listPointHistories(@Param("idx") idx: string, @Query() query: AdminUserHistoryQueryDto) {
-    return this.adminUsers.listPointHistories(BigInt(idx), query);
+    return this.adminUsers.listPointHistories(parseUserIdxParam(idx), query);
   }
 
   @Get(":idx/boards")
   @ApiOperation({ summary: "회원이 작성한 게시글 목록 조회" })
   @Permissions("user:read")
   listBoards(@Param("idx") idx: string, @Query() query: AdminUserHistoryQueryDto) {
-    return this.adminUsers.listBoards(BigInt(idx), query);
+    return this.adminUsers.listBoards(parseUserIdxParam(idx), query);
   }
 
   @Get(":idx/audit-logs")
   @ApiOperation({ summary: "회원 대상 어드민 작업 이력 조회 (관리자 IP 제외)" })
   @Permissions("user:read")
   listAuditLogs(@Param("idx") idx: string, @Query() query: AdminUserHistoryQueryDto) {
-    return this.adminUsers.listAuditLogs(BigInt(idx), query);
+    return this.adminUsers.listAuditLogs(parseUserIdxParam(idx), query);
   }
 
   @Post(":idx/suspend")
@@ -76,7 +77,7 @@ export class AdminUsersController {
     @Body() dto: SuspendUserDto,
     @Req() req: Request & { user: AuthUser },
   ) {
-    return this.adminUsers.suspendUser(BigInt(idx), dto, req.user, req.ip);
+    return this.adminUsers.suspendUser(parseUserIdxParam(idx), dto, req.user, req.ip);
   }
 
   @Post(":idx/unsuspend")
@@ -86,7 +87,7 @@ export class AdminUsersController {
     @Param("idx") idx: string,
     @Req() req: Request & { user: AuthUser },
   ) {
-    return this.adminUsers.unsuspendUser(BigInt(idx), req.user, req.ip);
+    return this.adminUsers.unsuspendUser(parseUserIdxParam(idx), req.user, req.ip);
   }
 
   @Post(":idx/force-logout")
@@ -96,7 +97,7 @@ export class AdminUsersController {
     @Param("idx") idx: string,
     @Req() req: Request & { user: AuthUser },
   ) {
-    return this.adminUsers.forceLogout(BigInt(idx), req.user, req.ip);
+    return this.adminUsers.forceLogout(parseUserIdxParam(idx), req.user, req.ip);
   }
 
   @Post(":idx/points")
@@ -107,7 +108,7 @@ export class AdminUsersController {
     @Body() dto: AdjustPointDto,
     @Req() req: Request & { user: AuthUser },
   ) {
-    return this.adminUsers.adjustPoints(BigInt(idx), dto, req.user, req.ip);
+    return this.adminUsers.adjustPoints(parseUserIdxParam(idx), dto, req.user, req.ip);
   }
 
   @Patch(":idx/membership")
@@ -118,6 +119,6 @@ export class AdminUsersController {
     @Body() dto: UpdateMembershipDto,
     @Req() req: Request & { user: AuthUser },
   ) {
-    return this.adminUsers.updateMembership(BigInt(idx), dto, req.user, req.ip);
+    return this.adminUsers.updateMembership(parseUserIdxParam(idx), dto, req.user, req.ip);
   }
 }

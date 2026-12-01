@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Request } from "express";
 import { Permissions } from "../auth/decorators/permissions.decorator";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
+import { parseUserIdxParam } from "../common/helpers/parse-user-idx";
 import { AdminRolesService } from "./admin-roles.service";
 import {
   AssignAdminDto,
@@ -84,13 +85,13 @@ export class AdminRolesController {
     @Body() dto: UpdateAdminRoleDto,
     @Req() req: Request & { user: AuthUser },
   ) {
-    return this.adminRoles.updateAdminRole(BigInt(idx), dto, req.user, req.ip);
+    return this.adminRoles.updateAdminRole(parseUserIdxParam(idx), dto, req.user, req.ip);
   }
 
   @Delete("admins/:idx")
   @ApiOperation({ summary: "어드민 해제 (일반 유저로 복귀)" })
   @Permissions("admin:manage")
   removeAdmin(@Param("idx") idx: string, @Req() req: Request & { user: AuthUser }) {
-    return this.adminRoles.removeAdmin(BigInt(idx), req.user, req.ip);
+    return this.adminRoles.removeAdmin(parseUserIdxParam(idx), req.user, req.ip);
   }
 }

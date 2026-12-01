@@ -13,7 +13,7 @@ export interface SuspensionState {
 
 /**
  * 만료된 정지를 active 로 되돌리고 시스템 감사 로그를 남긴다 (접속 시 확인·스케줄러 공용).
- * 동시 처리 중 실제로 해제한 1건만 기록하며, 기록 시각은 정지 종료일시로 맞춘다.
+ * 동시 처리 중 실제로 해제한 1건만 기록한다. 정지 종료일시는 before 에 남는다.
  */
 export async function releaseExpiredSuspension(
   user: SuspensionState,
@@ -39,7 +39,6 @@ export async function releaseExpiredSuspension(
     },
     after: { status: "active" },
     reason: "정지 기간 만료 자동 해제",
-    createdAt: user.suspendedUntil ?? undefined,
   });
   return true;
 }

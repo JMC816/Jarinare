@@ -152,7 +152,7 @@ export const ForceLogoutModal = ({
   <Overlay onClose={onClose}>
     <h2 className="mb-2 text-base font-semibold text-gray-900">강제 로그아웃</h2>
     <p className="mb-5 text-sm text-gray-500">
-      리프레시 토큰을 무효화합니다. 다음 액세스 토큰 만료 시 자동 로그아웃됩니다.
+      이 회원을 로그아웃시킬까요? 다음 요청부터 바로 차단되고, 다시 로그인해야 해요.
     </p>
     {errorMessage && <p className="mb-3 text-xs text-red">{errorMessage}</p>}
     <div className="flex justify-end gap-2">

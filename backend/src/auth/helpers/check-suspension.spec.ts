@@ -66,7 +66,7 @@ describe("checkSuspension", () => {
       before: { status: "suspended", suspendedUntil: past, suspendReason: "스팸" },
       after: { status: "active" },
       reason: "정지 기간 만료 자동 해제",
-      createdAt: past, // 기록 시각 = 정지 종료일시
+      // createdAt 을 넘기지 않음 — 기록 시각은 실제 해제 시각 (종료일시는 before 에 있음)
     });
   });
 

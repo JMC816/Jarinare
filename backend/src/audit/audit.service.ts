@@ -22,7 +22,6 @@ export interface AuditLogEntry {
   after?: unknown;
   reason?: string;
   ip?: string;
-  createdAt?: Date;     // 기록 시각 지정 (예: 정지 자동 해제 = 정지 종료일시). 없으면 현재 시각
 }
 
 // Prisma 행 등에 포함된 BigInt 를 문자열로 직렬화해 JSON.stringify 오류 방지
@@ -61,7 +60,6 @@ export class AuditService {
             after:  entry.after  !== undefined ? toJsonValue(entry.after)  : undefined,
             reason: entry.reason,
             ip: entry.ip,
-            ...(entry.createdAt ? { createdAt: entry.createdAt } : {}),
           },
         })
         .catch((err: Error) => {

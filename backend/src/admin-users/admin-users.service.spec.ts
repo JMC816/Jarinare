@@ -39,7 +39,7 @@ describe("AdminUsersService — 정지 만료 자동 해제", () => {
     expect(where.suspendedUntil.lte).toBeInstanceOf(Date);
   });
 
-  it("만료 회원을 해제하고 종료일시를 기록 시각으로 시스템 감사 로그를 남긴다", async () => {
+  it("만료 회원을 해제하고 시스템 감사 로그를 남긴다 (종료일시는 before, 기록 시각은 실제 시각)", async () => {
     const { prisma, audit, service } = setup();
     const until = new Date("2026-11-29T13:56:00.000Z");
     prisma.user.findMany.mockResolvedValueOnce([
@@ -56,9 +56,10 @@ describe("AdminUsersService — 정지 만료 자동 해제", () => {
         actorIdx: SYSTEM_ACTOR_IDX,
         action: "user.unsuspend",
         targetId: "5",
-        createdAt: until,
+        before: { status: "suspended", suspendedUntil: until, suspendReason: "스팸" },
       }),
     );
+    expect(audit.log.mock.calls[0][0]).not.toHaveProperty("createdAt");
   });
 
   it("접속 처리로 이미 해제된 회원(count 0)은 기록하지 않는다", async () => {

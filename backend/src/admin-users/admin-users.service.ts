@@ -3,6 +3,7 @@ import { Cron, CronExpression } from "@nestjs/schedule";
 import { PrismaService } from "../prisma/prisma.service";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
+import { parseUserIdx } from "../common/helpers/parse-user-idx";
 import { AuditService } from "../audit/audit.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
 import { releaseExpiredSuspension } from "../auth/helpers/check-suspension";
@@ -22,8 +23,6 @@ const MAX_POINT_BALANCE = 2_147_483_647;
 // 원문 조회 가능한 항목 — 한 번에 하나씩만 조회
 const VIEW_FULL_FIELDS = ["name", "email"] as const;
 type ViewFullField = (typeof VIEW_FULL_FIELDS)[number];
-// idx 컬럼(signed BIGINT) 최댓값 — 넘는 값으로 조회하면 오류가 나므로 검색에서 제외
-const MAX_USER_IDX = 9223372036854775807n;
 const SUSPEND_EXPIRE_JOB = "user-suspend-expire";
 
 function maskEmail(email: string): string {
@@ -35,13 +34,6 @@ function maskEmail(email: string): string {
 function maskName(name: string): string {
   if (name.length <= 1) return "*";
   return name[0] + "*".repeat(name.length - 1);
-}
-
-/** 검색어를 회원 idx 로 변환 (숫자가 아니거나 범위를 넘으면 null) */
-function parseUserIdx(q: string): bigint | null {
-  if (!/^\d+$/.test(q)) return null;
-  const idx = BigInt(q);
-  return idx <= MAX_USER_IDX ? idx : null;
 }
 
 function isViewFullField(field: unknown): field is ViewFullField {
@@ -332,7 +324,7 @@ export class AdminUsersService {
 
     const before = { status: user.status, suspendedUntil: user.suspendedUntil, suspendReason: user.suspendReason };
     const until = new Date(dto.until);
-    // 과거 종료일시 거부 — 즉시 자동 해제되고 해제 기록이 정지보다 앞서 찍히는 것을 방지
+    // 과거 종료일시 거부 — 정지하자마자 자동 해제되는 것을 방지
     if (until.getTime() <= Date.now()) {
       throw new AppException(
         ErrorCode.INVALID_SUSPEND_UNTIL,

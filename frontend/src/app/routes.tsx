@@ -11,7 +11,6 @@ import AdminReservationsPage from '@/pages/Admin/Reservations/ui/AdminReservatio
 import AdminRolesPage from '@/pages/Admin/Roles/ui/AdminRolesPage';
 import AdminSchedulerPage from '@/pages/Admin/Scheduler/ui/AdminSchedulerPage';
 import AdminUsersPage from '@/pages/Admin/Users/ui/AdminUsersPage';
-import AdminUserDetailPage from '@/pages/Admin/Users/ui/AdminUserDetailPage';
 import AdminGuard from '@/widgets/Admin/Guard/ui/AdminGuard';
 import GithubRedirect from '@/features/Auth/SocialLogin/ui/GithubRedirect';
 import GoogleRedirect from '@/features/Auth/SocialLogin/ui/GoogleRedirect';
@@ -71,7 +70,6 @@ const Router = () => {
           <Route path="/admin/access-denied" element={<AdminAccessDeniedPage />} />
           <Route path="/admin/dashboard" element={<AdminGuard permission="dashboard:read"><AdminDashboardPage /></AdminGuard>} />
           <Route path="/admin/users" element={<AdminGuard permission="user:read"><AdminUsersPage /></AdminGuard>} />
-          <Route path="/admin/users/:idx" element={<AdminGuard permission="user:read"><AdminUserDetailPage /></AdminGuard>} />
           <Route path="/admin/reports" element={<AdminGuard permission="report:read"><AdminReportsPage /></AdminGuard>} />
           <Route path="/admin/reservations" element={<AdminGuard permission="reservation:read"><AdminReservationsPage /></AdminGuard>} />
           <Route path="/admin/board" element={<AdminGuard permission="board:manage"><AdminBoardPage /></AdminGuard>} />

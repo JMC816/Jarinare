@@ -11,11 +11,28 @@ import {
 } from "class-validator";
 import { Type } from "class-transformer";
 
+const USER_SEARCH_FIELDS = ["all", "email", "name", "idx"] as const;
+const USER_SORT_ORDERS = ["createdAt_desc", "createdAt_asc"] as const;
+
 export class AdminUserListQueryDto {
-  @ApiPropertyOptional({ description: "이메일·이름·idx 검색" })
+  @ApiPropertyOptional({ description: "검색어 (검색 대상은 field 로 지정)" })
   @IsOptional()
   @IsString()
   q?: string;
+
+  @ApiPropertyOptional({
+    enum: USER_SEARCH_FIELDS,
+    default: "all",
+    description: "검색 대상 (email·name: 부분 일치, idx: 정확히 일치)",
+  })
+  @IsOptional()
+  @IsIn(USER_SEARCH_FIELDS)
+  field?: (typeof USER_SEARCH_FIELDS)[number];
+
+  @ApiPropertyOptional({ enum: USER_SORT_ORDERS, default: "createdAt_desc" })
+  @IsOptional()
+  @IsIn(USER_SORT_ORDERS)
+  sort?: (typeof USER_SORT_ORDERS)[number];
 
   @ApiPropertyOptional({ enum: ["active", "suspended", "withdrawn"] })
   @IsOptional()

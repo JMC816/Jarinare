@@ -6,7 +6,7 @@
 export type UserStatus = 'active' | 'suspended';
 export type UserProvider = 'email' | 'kakao' | 'google' | 'github';
 export type UserSearchField = 'all' | 'email' | 'name' | 'idx';
-export type UserSortOrder = 'createdAt_desc' | 'createdAt_asc' | 'lastLoginAt_desc';
+export type UserSortOrder = 'createdAt_desc' | 'createdAt_asc';
 
 export interface AdminUserListItem {
   idx: string;

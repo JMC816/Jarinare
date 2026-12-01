@@ -1,5 +1,9 @@
+import "reflect-metadata";
+import { plainToInstance } from "class-transformer";
+import { validate } from "class-validator";
 import { AdminUsersService } from "./admin-users.service";
 import { SYSTEM_ACTOR_IDX } from "../audit/audit.service";
+import { AdminUserListQueryDto } from "./dto/admin-users.dto";
 
 function setup() {
   const prisma = {
@@ -180,5 +184,98 @@ describe("AdminUsersService.getUser — 원문 보기", () => {
       status: 400,
     });
     expect(audit.log).not.toHaveBeenCalled();
+  });
+});
+
+describe("AdminUsersService.listUsers — 검색 대상·정렬", () => {
+  function setupList() {
+    const prisma = {
+      user: {
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+    };
+    const service = new AdminUsersService(prisma as any, { log: jest.fn() } as any);
+    // 목록과 전체 건수는 항상 같은 조건이어야 한다
+    const run = async (query: AdminUserListQueryDto) => {
+      await service.listUsers(query);
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(prisma.user.count).toHaveBeenCalledWith({ where: args.where });
+      return args;
+    };
+    return { run };
+  }
+
+  it.each([undefined, "all"] as const)("field=%s 이면 이메일·이름·idx 를 모두 검색한다", async (field) => {
+    const { where } = await setupList().run({ q: " 12 ", field });
+    expect(where).toEqual({
+      OR: [{ email: { contains: "12" } }, { name: { contains: "12" } }, { idx: 12n }],
+    });
+  });
+
+  it("전체 검색에서 숫자가 아니면 idx 조건은 넣지 않는다", async () => {
+    const { where } = await setupList().run({ q: "kim" });
+    expect(where).toEqual({ OR: [{ email: { contains: "kim" } }, { name: { contains: "kim" } }] });
+  });
+
+  it.each(["email", "name"] as const)("field=%s 이면 해당 항목만 검색한다 (숫자여도 idx 제외)", async (field) => {
+    const { where } = await setupList().run({ q: "12", field });
+    expect(where).toEqual({ OR: [{ [field]: { contains: "12" } }] });
+  });
+
+  it("field=idx 이면 번호가 정확히 일치하는 회원만 검색한다", async () => {
+    const { where } = await setupList().run({ q: "12", field: "idx" });
+    expect(where).toEqual({ OR: [{ idx: 12n }] });
+  });
+
+  it.each(["kim", "99999999999999999999"])(
+    "field=idx 인데 회원 번호가 될 수 없는 값(%s)이면 결과가 없다",
+    async (q) => {
+      // Prisma 에서 빈 OR 은 항상 0건
+      const { where } = await setupList().run({ q, field: "idx" });
+      expect(where).toEqual({ OR: [] });
+    },
+  );
+
+  it("검색어가 공백뿐이면 field 와 무관하게 검색 조건을 넣지 않는다", async () => {
+    const { where } = await setupList().run({ q: "  ", field: "idx" });
+    expect(where).toEqual({});
+  });
+
+  it("상태·가입 경로 조건과 검색 대상을 함께 적용한다", async () => {
+    const { where } = await setupList().run({ q: "kim", field: "name", status: "active", provider: "kakao" });
+    expect(where).toEqual({ status: "active", provider: "kakao", OR: [{ name: { contains: "kim" } }] });
+  });
+
+  it.each([
+    [undefined, "desc"],
+    ["createdAt_desc", "desc"],
+    ["createdAt_asc", "asc"],
+  ] as const)("sort=%s 이면 가입일 %s, 가입일이 같으면 idx 로 정렬한다", async (sort, dir) => {
+    const { orderBy } = await setupList().run({ sort });
+    expect(orderBy).toEqual([{ createdAt: dir }, { idx: dir }]);
+  });
+});
+
+describe("AdminUserListQueryDto — 검색 대상·정렬 검증", () => {
+  const errorsOf = async (query: object) =>
+    (await validate(plainToInstance(AdminUserListQueryDto, query), {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    })).map((e) => e.property);
+
+  it("허용된 값과 생략은 통과한다", async () => {
+    await expect(errorsOf({})).resolves.toEqual([]);
+    for (const field of ["all", "email", "name", "idx"]) {
+      await expect(errorsOf({ field })).resolves.toEqual([]);
+    }
+    for (const sort of ["createdAt_desc", "createdAt_asc"]) {
+      await expect(errorsOf({ sort })).resolves.toEqual([]);
+    }
+  });
+
+  it("허용되지 않은 값은 거부한다", async () => {
+    await expect(errorsOf({ field: "password", sort: "password_asc" })).resolves.toEqual(["field", "sort"]);
   });
 });

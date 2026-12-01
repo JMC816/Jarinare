@@ -18,6 +18,8 @@ const PAGE_SIZE = 20;
 // 원문 조회 가능한 항목 — 한 번에 하나씩만 조회
 const VIEW_FULL_FIELDS = ["name", "email"] as const;
 type ViewFullField = (typeof VIEW_FULL_FIELDS)[number];
+// idx 컬럼(signed BIGINT) 최댓값 — 넘는 값으로 조회하면 오류가 나므로 검색에서 제외
+const MAX_USER_IDX = 9223372036854775807n;
 const SUSPEND_EXPIRE_JOB = "user-suspend-expire";
 
 function maskEmail(email: string): string {
@@ -29,6 +31,13 @@ function maskEmail(email: string): string {
 function maskName(name: string): string {
   if (name.length <= 1) return "*";
   return name[0] + "*".repeat(name.length - 1);
+}
+
+/** 검색어를 회원 idx 로 변환 (숫자가 아니거나 범위를 넘으면 null) */
+function parseUserIdx(q: string): bigint | null {
+  if (!/^\d+$/.test(q)) return null;
+  const idx = BigInt(q);
+  return idx <= MAX_USER_IDX ? idx : null;
 }
 
 function isViewFullField(field: unknown): field is ViewFullField {
@@ -115,15 +124,18 @@ export class AdminUsersService {
     const where: Record<string, unknown> = {};
     if (query.status) where.status = query.status;
     if (query.provider) where.provider = query.provider;
-    if (query.q) {
-      const q = query.q.trim();
-      const idxNum = /^\d+$/.test(q) ? BigInt(q) : null;
+    const q = query.q?.trim();
+    if (q) {
+      const field = query.field ?? "all";
+      const idx = parseUserIdx(q);
+      // field=idx 인데 회원 번호로 쓸 수 없는 검색어면 빈 OR → 결과 0건
       where.OR = [
-        { email: { contains: q } },
-        { name: { contains: q } },
-        ...(idxNum ? [{ idx: idxNum }] : []),
+        ...(field === "all" || field === "email" ? [{ email: { contains: q } }] : []),
+        ...(field === "all" || field === "name" ? [{ name: { contains: q } }] : []),
+        ...((field === "all" || field === "idx") && idx !== null ? [{ idx }] : []),
       ];
     }
+    const sortDir = query.sort === "createdAt_asc" ? "asc" : "desc";
 
     const [total, users] = await this.prisma.$transaction([
       this.prisma.user.count({ where }),
@@ -131,7 +143,8 @@ export class AdminUsersService {
         where,
         skip,
         take: PAGE_SIZE,
-        orderBy: { createdAt: "desc" },
+        // 가입일이 같으면 idx 로 정렬해 페이지 간 중복·누락 방지
+        orderBy: [{ createdAt: sortDir }, { idx: sortDir }],
         select: {
           idx: true,
           email: true,

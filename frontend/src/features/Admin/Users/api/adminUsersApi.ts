@@ -18,6 +18,8 @@ import type {
 
 interface AdminUserListQuery {
   q?: string;
+  field: AdminUserSearchParams['field'];
+  sort: AdminUserSearchParams['sort'];
   status: AdminUserSearchParams['status'];
   provider: AdminUserSearchParams['provider'];
   page: number;
@@ -26,10 +28,12 @@ interface AdminUserListQuery {
 export async function fetchAdminUserList(
   params: AdminUserListQuery,
 ): Promise<AdminUserListResponse> {
-  const { status, provider, page, q } = params;
+  const { status, provider, page, q, field, sort } = params;
   const res = await backendClient.get<AdminUserListResponse>('/api/admin/users', {
     params: {
       ...(q ? { q } : {}),
+      ...(field !== 'all' ? { field } : {}),
+      ...(sort !== 'createdAt_desc' ? { sort } : {}),
       ...(status !== 'all' ? { status } : {}),
       ...(provider !== 'all' ? { provider } : {}),
       page,

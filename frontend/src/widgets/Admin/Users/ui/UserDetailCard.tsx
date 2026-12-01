@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { useAdminUserDetail } from '@/features/Admin/Users/hooks/useAdminUserDetail';
 import { useAdminUserActions } from '@/features/Admin/Users/hooks/useAdminUserActions';
+import { useHasPermission } from '@/features/Auth/hooks/useHasPermission';
 import { useViewFullField } from '@/features/Admin/Users/hooks/useViewFullField';
 import {
   SuspendModal,
@@ -60,9 +61,24 @@ const UserDetailCard = ({ idx }: Props) => {
   const { data, isLoading, isError } = useAdminUserDetail(idx);
   const { fullValues, viewFull, isPending: isViewingFull, isError: isViewFullError } =
     useViewFullField(idx);
-  const { suspend, unsuspend, forceLogout, adjustPoints } = useAdminUserActions(idx);
+  const {
+    suspend,
+    unsuspend,
+    forceLogout,
+    adjustPoints,
+    suspendError,
+    unsuspendError,
+    forceLogoutError,
+    adjustPointsError,
+    resetActions,
+  } = useAdminUserActions(idx);
+  const canSuspend = useHasPermission('user:suspend');
+  const canAdjustPoint = useHasPermission('point:adjust');
 
-  const closeModal = () => setModal(null);
+  const closeModal = () => {
+    setModal(null);
+    resetActions();
+  };
 
   if (isLoading) {
     return (
@@ -146,36 +162,43 @@ const UserDetailCard = ({ idx }: Props) => {
         </div>
       )}
 
-      {/* 액션 버튼 */}
-      <div className="flex flex-wrap gap-2">
-        {data.status === 'active' ? (
-          <button
-            onClick={() => setModal('suspend')}
-            className="rounded-md bg-red px-4 py-2 text-sm font-medium text-white hover:bg-red/90"
-          >
-            정지
-          </button>
-        ) : (
-          <button
-            onClick={() => setModal('unsuspend')}
-            className="rounded-md bg-green px-4 py-2 text-sm font-medium text-white hover:bg-green/90"
-          >
-            정지 해제
-          </button>
-        )}
-        <button
-          onClick={() => setModal('forceLogout')}
-          className="rounded-md border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-        >
-          강제 로그아웃
-        </button>
-        <button
-          onClick={() => setModal('pointAdjust')}
-          className="rounded-md border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-        >
-          포인트 조정
-        </button>
-      </div>
+      {/* 액션 버튼 — 권한이 있는 것만 표시 */}
+      {(canSuspend || canAdjustPoint) && (
+        <div className="flex flex-wrap gap-2">
+          {canSuspend && data.status === 'active' && (
+            <button
+              onClick={() => setModal('suspend')}
+              className="rounded-md bg-red px-4 py-2 text-sm font-medium text-white hover:bg-red/90"
+            >
+              정지
+            </button>
+          )}
+          {canSuspend && data.status !== 'active' && (
+            <button
+              onClick={() => setModal('unsuspend')}
+              className="rounded-md bg-green px-4 py-2 text-sm font-medium text-white hover:bg-green/90"
+            >
+              정지 해제
+            </button>
+          )}
+          {canSuspend && (
+            <button
+              onClick={() => setModal('forceLogout')}
+              className="rounded-md border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+            >
+              강제 로그아웃
+            </button>
+          )}
+          {canAdjustPoint && (
+            <button
+              onClick={() => setModal('pointAdjust')}
+              className="rounded-md border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+            >
+              포인트 조정
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 모달 */}
       {modal === 'suspend' && (
@@ -185,6 +208,7 @@ const UserDetailCard = ({ idx }: Props) => {
             suspend.mutate({ until, reason }, { onSuccess: closeModal })
           }
           isPending={suspend.isPending}
+          errorMessage={suspendError}
         />
       )}
       {modal === 'unsuspend' && (
@@ -192,6 +216,7 @@ const UserDetailCard = ({ idx }: Props) => {
           onClose={closeModal}
           onConfirm={() => unsuspend.mutate(undefined, { onSuccess: closeModal })}
           isPending={unsuspend.isPending}
+          errorMessage={unsuspendError}
         />
       )}
       {modal === 'forceLogout' && (
@@ -199,6 +224,7 @@ const UserDetailCard = ({ idx }: Props) => {
           onClose={closeModal}
           onConfirm={() => forceLogout.mutate(undefined, { onSuccess: closeModal })}
           isPending={forceLogout.isPending}
+          errorMessage={forceLogoutError}
         />
       )}
       {modal === 'pointAdjust' && (
@@ -208,6 +234,7 @@ const UserDetailCard = ({ idx }: Props) => {
             adjustPoints.mutate({ amount, reason }, { onSuccess: closeModal })
           }
           isPending={adjustPoints.isPending}
+          errorMessage={adjustPointsError}
         />
       )}
     </div>

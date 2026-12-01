@@ -32,9 +32,15 @@ interface SuspendModalProps {
   onClose: () => void;
   onConfirm: (until: string, reason: string) => void;
   isPending: boolean;
+  errorMessage?: string;
 }
 
-export const SuspendModal = ({ onClose, onConfirm, isPending }: SuspendModalProps) => {
+export const SuspendModal = ({
+  onClose,
+  onConfirm,
+  isPending,
+  errorMessage,
+}: SuspendModalProps) => {
   const [until, setUntil] = useState('');
   const [reason, setReason] = useState('');
 
@@ -72,6 +78,7 @@ export const SuspendModal = ({ onClose, onConfirm, isPending }: SuspendModalProp
             className="w-full resize-none rounded-md border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-red"
           />
         </div>
+        {errorMessage && <p className="text-xs text-red">{errorMessage}</p>}
       </div>
       <div className="mt-5 flex justify-end gap-2">
         <button
@@ -97,12 +104,19 @@ interface UnsuspendModalProps {
   onClose: () => void;
   onConfirm: () => void;
   isPending: boolean;
+  errorMessage?: string;
 }
 
-export const UnsuspendModal = ({ onClose, onConfirm, isPending }: UnsuspendModalProps) => (
+export const UnsuspendModal = ({
+  onClose,
+  onConfirm,
+  isPending,
+  errorMessage,
+}: UnsuspendModalProps) => (
   <Overlay onClose={onClose}>
     <h2 className="mb-2 text-base font-semibold text-gray-900">정지 해제</h2>
     <p className="mb-5 text-sm text-gray-500">이 회원의 정지를 해제할까요?</p>
+    {errorMessage && <p className="mb-3 text-xs text-red">{errorMessage}</p>}
     <div className="flex justify-end gap-2">
       <button
         onClick={onClose}
@@ -126,14 +140,21 @@ interface ForceLogoutModalProps {
   onClose: () => void;
   onConfirm: () => void;
   isPending: boolean;
+  errorMessage?: string;
 }
 
-export const ForceLogoutModal = ({ onClose, onConfirm, isPending }: ForceLogoutModalProps) => (
+export const ForceLogoutModal = ({
+  onClose,
+  onConfirm,
+  isPending,
+  errorMessage,
+}: ForceLogoutModalProps) => (
   <Overlay onClose={onClose}>
     <h2 className="mb-2 text-base font-semibold text-gray-900">강제 로그아웃</h2>
     <p className="mb-5 text-sm text-gray-500">
       리프레시 토큰을 무효화합니다. 다음 액세스 토큰 만료 시 자동 로그아웃됩니다.
     </p>
+    {errorMessage && <p className="mb-3 text-xs text-red">{errorMessage}</p>}
     <div className="flex justify-end gap-2">
       <button
         onClick={onClose}

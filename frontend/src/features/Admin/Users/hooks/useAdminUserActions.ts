@@ -11,6 +11,12 @@ import {
   unsuspendUser,
 } from '../api/adminUsersApi';
 
+// 실패 사유 — 서버 메시지 우선, 없으면(네트워크 오류 등) 기본 문구
+const getErrorMessage = (error: Error | null, fallback: string): string | undefined =>
+  error
+    ? (isAxiosError(error) && error.response?.data?.message) || fallback
+    : undefined;
+
 export function useAdminUserActions(idx: string) {
   const queryClient = useQueryClient();
 
@@ -41,11 +47,23 @@ export function useAdminUserActions(idx: string) {
     onSuccess: invalidate,
   });
 
-  // 포인트 조정 실패 사유 (예: 잔액 부족) — 서버 메시지 우선
-  const adjustPointsError = adjustPoints.error
-    ? (isAxiosError(adjustPoints.error) && adjustPoints.error.response?.data?.message) ||
-      '포인트 조정에 실패했어요.'
-    : undefined;
+  // 모달을 닫을 때 호출 — 다시 열었을 때 이전 실패 문구가 남지 않도록 초기화
+  const resetActions = () => {
+    suspend.reset();
+    unsuspend.reset();
+    forceLogout.reset();
+    adjustPoints.reset();
+  };
 
-  return { suspend, unsuspend, forceLogout, adjustPoints, adjustPointsError };
+  return {
+    suspend,
+    unsuspend,
+    forceLogout,
+    adjustPoints,
+    suspendError: getErrorMessage(suspend.error, '회원 정지에 실패했어요.'),
+    unsuspendError: getErrorMessage(unsuspend.error, '정지 해제에 실패했어요.'),
+    forceLogoutError: getErrorMessage(forceLogout.error, '강제 로그아웃에 실패했어요.'),
+    adjustPointsError: getErrorMessage(adjustPoints.error, '포인트 조정에 실패했어요.'),
+    resetActions,
+  };
 }

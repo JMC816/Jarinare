@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { useAdminUserDetail } from '@/features/Admin/Users/hooks/useAdminUserDetail';
 import { useAdminUserActions } from '@/features/Admin/Users/hooks/useAdminUserActions';
+import { useHasPermission } from '@/features/Auth/hooks/useHasPermission';
 import { useViewFullField } from '@/features/Admin/Users/hooks/useViewFullField';
 import {
   SuspendModal,
@@ -86,8 +87,19 @@ const UserDetailPanel = ({ idx }: Props) => {
   const { data, isLoading, isError } = useAdminUserDetail(idx);
   const { fullValues, viewFull, isPending: isViewingFull, isError: isViewFullError } =
     useViewFullField(idx);
-  const { suspend, unsuspend, forceLogout, adjustPoints, adjustPointsError } =
-    useAdminUserActions(idx);
+  const {
+    suspend,
+    unsuspend,
+    forceLogout,
+    adjustPoints,
+    suspendError,
+    unsuspendError,
+    forceLogoutError,
+    adjustPointsError,
+    resetActions,
+  } = useAdminUserActions(idx);
+  const canSuspend = useHasPermission('user:suspend');
+  const canAdjustPoint = useHasPermission('point:adjust');
   // 통계 카드 — 각 이력 탭 1페이지 조회의 total 사용 (탭과 캐시 공유)
   const reservations = useUserReservations(idx);
   const boards = useUserBoards(idx);
@@ -97,7 +109,7 @@ const UserDetailPanel = ({ idx }: Props) => {
 
   const closeModal = () => {
     setModal(null);
-    adjustPoints.reset();
+    resetActions();
   };
 
   if (isLoading) {
@@ -149,36 +161,43 @@ const UserDetailPanel = ({ idx }: Props) => {
           </div>
         </div>
 
-        {/* 액션 버튼 */}
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setModal('pointAdjust')}
-            className="rounded-md bg-lightBlue px-6 py-2.5 text-base font-bold text-blue hover:bg-blue/20"
-          >
-            포인트 지급·차감
-          </button>
-          <button
-            onClick={() => setModal('forceLogout')}
-            className="rounded-md bg-gray-100 px-6 py-2.5 text-base font-bold text-gray-700 hover:bg-gray-200"
-          >
-            강제 로그아웃
-          </button>
-          {data.status === 'active' ? (
-            <button
-              onClick={() => setModal('suspend')}
-              className="rounded-md bg-lightImpossible px-6 py-2.5 text-base font-bold text-red hover:bg-red/20"
-            >
-              정지하기
-            </button>
-          ) : (
-            <button
-              onClick={() => setModal('unsuspend')}
-              className="rounded-md bg-green/10 px-6 py-2.5 text-base font-bold text-green hover:bg-green/20"
-            >
-              정지 해제
-            </button>
-          )}
-        </div>
+        {/* 액션 버튼 — 권한이 있는 것만 표시 */}
+        {(canSuspend || canAdjustPoint) && (
+          <div className="flex flex-wrap gap-2">
+            {canAdjustPoint && (
+              <button
+                onClick={() => setModal('pointAdjust')}
+                className="rounded-md bg-lightBlue px-6 py-2.5 text-base font-bold text-blue hover:bg-blue/20"
+              >
+                포인트 지급·차감
+              </button>
+            )}
+            {canSuspend && (
+              <button
+                onClick={() => setModal('forceLogout')}
+                className="rounded-md bg-gray-100 px-6 py-2.5 text-base font-bold text-gray-700 hover:bg-gray-200"
+              >
+                강제 로그아웃
+              </button>
+            )}
+            {canSuspend && data.status === 'active' && (
+              <button
+                onClick={() => setModal('suspend')}
+                className="rounded-md bg-lightImpossible px-6 py-2.5 text-base font-bold text-red hover:bg-red/20"
+              >
+                정지하기
+              </button>
+            )}
+            {canSuspend && data.status !== 'active' && (
+              <button
+                onClick={() => setModal('unsuspend')}
+                className="rounded-md bg-green/10 px-6 py-2.5 text-base font-bold text-green hover:bg-green/20"
+              >
+                정지 해제
+              </button>
+            )}
+          </div>
+        )}
 
         {/* 통계 그리드 */}
         <div className="grid grid-cols-4 gap-3">
@@ -245,6 +264,7 @@ const UserDetailPanel = ({ idx }: Props) => {
             suspend.mutate({ until, reason }, { onSuccess: closeModal })
           }
           isPending={suspend.isPending}
+          errorMessage={suspendError}
         />
       )}
       {modal === 'unsuspend' && (
@@ -252,6 +272,7 @@ const UserDetailPanel = ({ idx }: Props) => {
           onClose={closeModal}
           onConfirm={() => unsuspend.mutate(undefined, { onSuccess: closeModal })}
           isPending={unsuspend.isPending}
+          errorMessage={unsuspendError}
         />
       )}
       {modal === 'forceLogout' && (
@@ -259,6 +280,7 @@ const UserDetailPanel = ({ idx }: Props) => {
           onClose={closeModal}
           onConfirm={() => forceLogout.mutate(undefined, { onSuccess: closeModal })}
           isPending={forceLogout.isPending}
+          errorMessage={forceLogoutError}
         />
       )}
       {modal === 'pointAdjust' && (

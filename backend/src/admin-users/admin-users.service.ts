@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { AuditService } from "../audit/audit.service";
+import { RolePermissionsService } from "../role-permissions/role-permissions.service";
 import { releaseExpiredSuspension } from "../auth/helpers/check-suspension";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import type {
@@ -68,7 +69,27 @@ export class AdminUsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly rolePermissions: RolePermissionsService,
   ) {}
+
+  /** 어드민 계정은 admin:manage 권한이 있어야 처리할 수 있다 (권한 기준은 PermissionsGuard 와 동일) */
+  private async assertCanManageTarget(
+    target: { adminRoleId: bigint | null },
+    actor: AuthUser,
+  ): Promise<void> {
+    if (target.adminRoleId === null) return;
+    const allowed = await this.rolePermissions.hasPermission(
+      actor.adminRoleCode ?? actor.role,
+      "admin:manage",
+    );
+    if (!allowed) {
+      throw new AppException(
+        ErrorCode.FORBIDDEN,
+        "어드민 계정은 어드민 관리 권한이 있어야 처리할 수 있습니다.",
+        HttpStatus.FORBIDDEN,
+      );
+    }
+  }
 
   /** 정지 종료일시가 지난 회원을 해제하고 해제 건수를 반환 (무기한 정지는 대상 아님) */
   async releaseExpiredSuspensions(): Promise<number> {
@@ -247,6 +268,10 @@ export class AdminUsersService {
   async suspendUser(targetIdx: bigint, dto: SuspendUserDto, actor: AuthUser, ip: string | undefined) {
     const user = await this.prisma.user.findUnique({ where: { idx: targetIdx } });
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+    if (targetIdx === BigInt(actor.idx)) {
+      throw new AppException(ErrorCode.FORBIDDEN, "자기 자신은 정지할 수 없습니다.", HttpStatus.FORBIDDEN);
+    }
+    await this.assertCanManageTarget(user, actor);
 
     const before = { status: user.status, suspendedUntil: user.suspendedUntil, suspendReason: user.suspendReason };
     const until = new Date(dto.until);
@@ -283,11 +308,16 @@ export class AdminUsersService {
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
 
     const before = { status: user.status, suspendedUntil: user.suspendedUntil };
+    const notSuspended = () =>
+      new AppException(ErrorCode.CONFLICT, "정지된 회원만 해제할 수 있습니다.", HttpStatus.CONFLICT);
+    if (user.status !== "suspended") throw notSuspended();
 
-    await this.prisma.user.update({
-      where: { idx: targetIdx },
+    // 조회 후 상태가 바뀐 경우(자동 해제 등)를 막기 위해 DB 기준으로 다시 확인
+    const { count } = await this.prisma.user.updateMany({
+      where: { idx: targetIdx, status: "suspended" },
       data: { status: "active", suspendedUntil: null, suspendReason: null },
     });
+    if (count === 0) throw notSuspended();
 
     this.audit.log({
       actorIdx: actor.idx,
@@ -305,6 +335,7 @@ export class AdminUsersService {
   async forceLogout(targetIdx: bigint, actor: AuthUser, ip: string | undefined) {
     const user = await this.prisma.user.findUnique({ where: { idx: targetIdx } });
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+    await this.assertCanManageTarget(user, actor);
 
     // refreshToken 무효화로 강제 로그아웃 처리
     await this.prisma.user.update({

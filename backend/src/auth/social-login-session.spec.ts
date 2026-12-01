@@ -60,7 +60,7 @@ function setup() {
       google: new GoogleController(new GoogleService(config, auth, users), config),
       github: new GithubController(new GithubService(config, auth, users), config),
     },
-    admin: new AdminUsersService(prisma, audit),
+    admin: new AdminUsersService(prisma, audit, { hasPermission: jest.fn() } as never),
     guard: new JwtAuthGuard(
       jwt, { getAllAndOverride: () => false } as never, prisma, audit,
     ),

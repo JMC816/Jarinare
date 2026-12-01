@@ -3,6 +3,7 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { AdminUsersService } from "./admin-users.service";
 import { SYSTEM_ACTOR_IDX } from "../audit/audit.service";
+import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import { AdminUserListQueryDto } from "./dto/admin-users.dto";
 
 function setup() {
@@ -15,7 +16,7 @@ function setup() {
     schedulerJobSetting: { upsert: jest.fn().mockResolvedValue({}) },
   };
   const audit = { log: jest.fn() };
-  const service = new AdminUsersService(prisma as any, audit as any);
+  const service = new AdminUsersService(prisma as any, audit as any, {} as any);
   const runCron = () => (service as any).runSuspendExpireCron() as Promise<void>;
   return { prisma, audit, service, runCron };
 }
@@ -103,12 +104,14 @@ describe("AdminUsersService.suspendUser — 종료일시 검증", () => {
   function make() {
     const prisma = {
       user: {
-        findUnique: jest.fn().mockResolvedValue({ idx: 9n, status: "active", suspendedUntil: null, suspendReason: null }),
+        findUnique: jest.fn().mockResolvedValue({
+          idx: 9n, status: "active", suspendedUntil: null, suspendReason: null, adminRoleId: null,
+        }),
         update: jest.fn().mockResolvedValue({}),
       },
     };
     const audit = { log: jest.fn() };
-    const service = new AdminUsersService(prisma as any, audit as any);
+    const service = new AdminUsersService(prisma as any, audit as any, {} as any);
     const actor = { idx: 1, email: "a@a.com", role: "super_admin" } as any;
     return { prisma, audit, service, actor };
   }
@@ -151,7 +154,7 @@ describe("AdminUsersService.getUser — 원문 보기", () => {
       },
     };
     const audit = { log: jest.fn() };
-    return { audit, service: new AdminUsersService(prisma as any, audit as any) };
+    return { audit, service: new AdminUsersService(prisma as any, audit as any, {} as any) };
   }
 
   it("기본 조회는 모두 마스킹하고 감사 로그를 남기지 않는다 (field 만 보내도 동일)", async () => {
@@ -196,7 +199,7 @@ describe("AdminUsersService.listUsers — 검색 대상·정렬", () => {
       },
       $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
     };
-    const service = new AdminUsersService(prisma as any, { log: jest.fn() } as any);
+    const service = new AdminUsersService(prisma as any, { log: jest.fn() } as any, {} as any);
     // 목록과 전체 건수는 항상 같은 조건이어야 한다
     const run = async (query: AdminUserListQueryDto) => {
       await service.listUsers(query);
@@ -277,5 +280,114 @@ describe("AdminUserListQueryDto — 검색 대상·정렬 검증", () => {
 
   it("허용되지 않은 값은 거부한다", async () => {
     await expect(errorsOf({ field: "password", sort: "password_asc" })).resolves.toEqual(["field", "sort"]);
+  });
+});
+
+describe("AdminUsersService — 정지·해제·강제 로그아웃 조건", () => {
+  const PERMISSIONS: Record<string, string[]> = {
+    OPERATOR: ["user:suspend"],
+    SUPER_ADMIN: ["user:suspend", "admin:manage"],
+    super_admin: ["user:suspend", "admin:manage"],
+  };
+  const operator: AuthUser = { idx: 1, email: "op@a.com", role: "operator", adminRoleCode: "OPERATOR" };
+  const superAdmin: AuthUser = { idx: 2, email: "sa@a.com", role: "super_admin", adminRoleCode: "SUPER_ADMIN" };
+
+  function make(target: Record<string, unknown> = {}) {
+    const user = {
+      idx: 9n, status: "active", suspendedUntil: null, suspendReason: null, adminRoleId: null, ...target,
+    };
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue(user),
+        update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const audit = { log: jest.fn() };
+    const rolePermissions = {
+      hasPermission: jest.fn(async (role: string, p: string) => (PERMISSIONS[role] ?? []).includes(p)),
+    };
+    const service = new AdminUsersService(prisma as any, audit as any, rolePermissions as any);
+    const suspend = (actor: AuthUser, idx = 9n) =>
+      service.suspendUser(
+        idx,
+        { until: new Date(Date.now() + 60 * 60_000).toISOString(), reason: "테스트" },
+        actor,
+        undefined,
+      );
+    const forceLogout = (actor: AuthUser, idx = 9n) => service.forceLogout(idx, actor, undefined);
+    const expectUnchanged = () => {
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(audit.log).not.toHaveBeenCalled();
+    };
+    return { prisma, audit, service, actions: { suspend, forceLogout }, expectUnchanged };
+  }
+
+  describe("정지 해제", () => {
+    it.each(["active", "withdrawn"])("%s 회원이면 409 를 던지고 변경·기록하지 않는다", async (status) => {
+      const { service, expectUnchanged } = make({ status });
+      await expect(service.unsuspendUser(9n, operator, undefined)).rejects.toMatchObject({
+        code: "CONFLICT",
+        status: 409,
+      });
+      expectUnchanged();
+    });
+
+    it("정지된 회원이면 DB 상태를 다시 확인하며 해제하고 감사 로그를 남긴다", async () => {
+      const { prisma, audit, service } = make({ status: "suspended" });
+      await expect(service.unsuspendUser(9n, operator, undefined)).resolves.toEqual({ success: true });
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { idx: 9n, status: "suspended" },
+        data: { status: "active", suspendedUntil: null, suspendReason: null },
+      });
+      expect(audit.log).toHaveBeenCalledTimes(1);
+      expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: "user.unsuspend", actorIdx: 1 }));
+    });
+
+    it("조회 후 이미 해제됐으면(count 0) 409 를 던지고 기록하지 않는다", async () => {
+      const { prisma, audit, service } = make({ status: "suspended" });
+      prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
+      await expect(service.unsuspendUser(9n, operator, undefined)).rejects.toMatchObject({ status: 409 });
+      expect(audit.log).not.toHaveBeenCalled();
+    });
+  });
+
+  it("자기 자신은 admin:manage 가 있어도 정지할 수 없다 (403)", async () => {
+    const { actions, expectUnchanged } = make({ idx: 2n, adminRoleId: 1n });
+    await expect(actions.suspend(superAdmin, 2n)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      status: 403,
+      message: "자기 자신은 정지할 수 없습니다.",
+    });
+    expectUnchanged();
+  });
+
+  describe.each(["suspend", "forceLogout"] as const)("어드민 계정 대상 — %s", (action) => {
+    it("admin:manage 가 없으면 403 을 던지고 변경·기록하지 않는다", async () => {
+      const { actions, expectUnchanged } = make({ adminRoleId: 1n });
+      await expect(actions[action](operator)).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+      expectUnchanged();
+    });
+
+    it("admin:manage 가 있으면 처리하고 감사 로그를 남긴다", async () => {
+      const { actions, prisma, audit } = make({ adminRoleId: 1n });
+      await expect(actions[action](superAdmin)).resolves.toEqual({ success: true });
+      expect(prisma.user.update).toHaveBeenCalledTimes(1);
+      expect(audit.log).toHaveBeenCalledTimes(1);
+    });
+
+    it("adminRoleCode 가 없는 토큰은 role 로 권한을 확인한다 (PermissionsGuard 와 동일)", async () => {
+      const { actions } = make({ adminRoleId: 1n });
+      await expect(
+        actions[action]({ ...superAdmin, adminRoleCode: undefined }),
+      ).resolves.toEqual({ success: true });
+    });
+
+    it("일반 회원은 admin:manage 없이도 처리할 수 있다", async () => {
+      const { actions, prisma } = make();
+      await expect(actions[action](operator)).resolves.toEqual({ success: true });
+      expect(prisma.user.update).toHaveBeenCalledTimes(1);
+    });
   });
 });

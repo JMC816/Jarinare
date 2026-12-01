@@ -55,7 +55,7 @@ export class AdminUsersController {
   }
 
   @Post(":idx/suspend")
-  @ApiOperation({ summary: "회원 정지" })
+  @ApiOperation({ summary: "회원 정지 (본인 불가, 어드민 계정은 admin:manage 필요)" })
   @Permissions("user:suspend")
   suspend(
     @Param("idx") idx: string,
@@ -66,7 +66,7 @@ export class AdminUsersController {
   }
 
   @Post(":idx/unsuspend")
-  @ApiOperation({ summary: "회원 정지 해제" })
+  @ApiOperation({ summary: "회원 정지 해제 (정지 상태가 아니면 409)" })
   @Permissions("user:suspend")
   unsuspend(
     @Param("idx") idx: string,
@@ -76,7 +76,7 @@ export class AdminUsersController {
   }
 
   @Post(":idx/force-logout")
-  @ApiOperation({ summary: "강제 로그아웃 (refreshToken 무효화)" })
+  @ApiOperation({ summary: "강제 로그아웃 (refreshToken 무효화, 어드민 계정은 admin:manage 필요)" })
   @Permissions("user:suspend")
   forceLogout(
     @Param("idx") idx: string,

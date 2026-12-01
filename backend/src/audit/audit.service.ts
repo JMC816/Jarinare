@@ -9,7 +9,7 @@ import type {
   AuditLogQueryDto,
 } from "./dto/audit-log.dto";
 
-/** 시스템 자동 처리(정지 자동 해제 등)의 actorIdx — 실제 회원 idx는 1부터 */
+/** 시스템 자동 처리(예전 정지 자동 해제 기록)의 actorIdx — 실제 회원 idx는 1부터 */
 export const SYSTEM_ACTOR_IDX = 0;
 const SYSTEM_ACTOR_NAME = "시스템";
 
@@ -74,12 +74,17 @@ export class AuditService {
     }
   }
 
-  async list(query: AuditLogQueryDto): Promise<AuditLogListResponseDto> {
+  /** extraWhere: 쿼리 파라미터로 표현할 수 없는 추가 조건 */
+  async list(
+    query: AuditLogQueryDto,
+    extraWhere: Prisma.AdminAuditLogWhereInput = {},
+  ): Promise<AuditLogListResponseDto> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
     const skip = (page - 1) * limit;
 
     const where: Prisma.AdminAuditLogWhereInput = {
+      ...extraWhere,
       ...(query.actor ? { actorIdx: BigInt(query.actor) } : {}),
       ...(query.targetType ? { targetType: query.targetType } : {}),
       ...(query.targetId ? { targetId: query.targetId } : {}),

@@ -50,7 +50,7 @@ function setup() {
   const config = { refreshTokenExpiresDays: 30, kakaoAllowedRedirectUris: [] } as never;
   const users = { ensureUser: jest.fn(() => Promise.resolve({ ...user })) } as never;
   const jwt = new JwtService({ secret: "test-secret", signOptions: { expiresIn: "15m" } });
-  const auth = new AuthService(prisma, jwt, config, audit);
+  const auth = new AuthService(prisma, jwt, config);
 
   return {
     user,
@@ -62,7 +62,7 @@ function setup() {
     },
     admin: new AdminUsersService(prisma, audit, { hasPermission: jest.fn() } as never),
     guard: new JwtAuthGuard(
-      jwt, { getAllAndOverride: () => false } as never, prisma, audit,
+      jwt, { getAllAndOverride: () => false } as never, prisma,
     ),
   };
 }

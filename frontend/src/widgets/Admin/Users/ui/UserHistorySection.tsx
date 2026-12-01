@@ -326,8 +326,6 @@ const VIEW_FULL_FIELD_LABEL: Record<string, string> = {
   phone: '휴대폰',
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 // 감사 로그 1건 → 타임라인 표시값 (제목 · 보조 설명 · 점 색)
 const toTimelineEntry = (log: AdminAuditLogItem) => {
   const after = (log.after ?? {}) as Record<string, unknown>;
@@ -351,9 +349,14 @@ const toTimelineEntry = (log: AdminAuditLogItem) => {
     case 'user.unsuspend':
       return { title: '정지 해제', desc: reasonText, dot: 'bg-green' };
     case 'user.suspend': {
-      const until = after.suspendedUntil ? new Date(after.suspendedUntil as string).getTime() : NaN;
-      const days = Math.ceil((until - new Date(log.createdAt).getTime()) / DAY_MS);
-      return { title: Number.isFinite(days) && days > 0 ? `정지 ${days}일` : '정지', desc: reasonText, dot: 'bg-red' };
+      // 정지 처리 시각 ~ 종료일시
+      const until = after.suspendedUntil ? formatDateTime(after.suspendedUntil as string) : '무기한';
+      const period = `${formatDateTime(log.createdAt)} ~ ${until}`;
+      return {
+        title: '정지',
+        desc: reasonText ? `${period} · ${reasonText}` : period,
+        dot: 'bg-red',
+      };
     }
     case 'user.force_logout':
       return { title: '강제 로그아웃', desc: '리프레시 토큰 무효화', dot: 'bg-gray-400' };

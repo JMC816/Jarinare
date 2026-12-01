@@ -42,7 +42,7 @@ describe("JwtAuthGuard — 정지 차단", () => {
         findUnique: jest.fn().mockResolvedValue({ status: "suspended", suspendedUntil: future }),
       },
     } as any;
-    guard = new JwtAuthGuard(mockJwtService as any, mockReflector as any, mockPrisma as any, { log: jest.fn() } as any);
+    guard = new JwtAuthGuard(mockJwtService as any, mockReflector as any, mockPrisma as any);
     mockCheckSuspension.mockReset();
   });
 
@@ -83,7 +83,6 @@ describe("JwtAuthGuard — 세션(sid) 무효화", () => {
       mockJwtService as any,
       { getAllAndOverride: jest.fn().mockReturnValue(false) } as any,
       mockPrisma as any,
-      { log: jest.fn() } as any,
     );
     mockCheckSuspension.mockReset();
     mockCheckSuspension.mockResolvedValue(undefined);

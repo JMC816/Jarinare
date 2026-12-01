@@ -13,7 +13,6 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { AppException } from "../../common/errors/app.exception";
 import { checkSuspension } from "../helpers/check-suspension";
 import { toSessionId } from "../auth.service";
-import { AuditService } from "../../audit/audit.service";
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -21,7 +20,6 @@ export class JwtAuthGuard implements CanActivate {
     private readonly jwtService: JwtService,
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
-    private readonly audit: AuditService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -55,7 +53,7 @@ export class JwtAuthGuard implements CanActivate {
 
       const dbUser = await this.prisma.user.findUnique({
         where: { idx: BigInt(payload.sub) },
-        select: { status: true, suspendedUntil: true, suspendReason: true, refreshToken: true },
+        select: { suspendedUntil: true, refreshToken: true },
       });
       // 세션 무효화 확인 — 강제 로그아웃·로그아웃으로 리프레시 토큰이 바뀌면 거부 (sid 도입 전에 발급된 토큰은 제외)
       if (
@@ -66,14 +64,8 @@ export class JwtAuthGuard implements CanActivate {
       }
       if (dbUser) {
         await checkSuspension(
-          {
-            idx: BigInt(payload.sub),
-            status: dbUser.status,
-            suspendedUntil: dbUser.suspendedUntil,
-            suspendReason: dbUser.suspendReason,
-          },
+          { idx: BigInt(payload.sub), suspendedUntil: dbUser.suspendedUntil },
           this.prisma,
-          this.audit,
         );
       }
 

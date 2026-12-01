@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { activeUserWhere } from "../auth/helpers/check-suspension";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { NotificationService } from "../notification/notification.service";
@@ -21,9 +22,9 @@ export class AdminNotificationService {
     if (dto.targetUserIdxList && dto.targetUserIdxList.length > 0) {
       targetIdxList = dto.targetUserIdxList.map((i) => BigInt(i));
     } else {
-      // 전체 발송 — active 유저 idx 조회
+      // 전체 발송 — 정상 회원 idx 조회 (정지 기간이 끝난 회원 포함)
       const users = await this.prisma.user.findMany({
-        where: { status: "active" },
+        where: activeUserWhere(),
         select: { idx: true },
       });
       targetIdxList = users.map((u) => u.idx);

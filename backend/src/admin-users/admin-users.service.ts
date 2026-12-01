@@ -1,12 +1,16 @@
-import { HttpStatus, Injectable, Logger } from "@nestjs/common";
-import { Cron, CronExpression } from "@nestjs/schedule";
+import { HttpStatus, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { parseUserIdx } from "../common/helpers/parse-user-idx";
-import { AuditService } from "../audit/audit.service";
+import { AuditService, SYSTEM_ACTOR_IDX } from "../audit/audit.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
-import { releaseExpiredSuspension } from "../auth/helpers/check-suspension";
+import {
+  activeUserWhere,
+  clearExpiredSuspensions,
+  isSuspended,
+  suspendedUserWhere,
+} from "../auth/helpers/check-suspension";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import type {
   AdminUserListQueryDto,
@@ -23,7 +27,6 @@ const MAX_POINT_BALANCE = 2_147_483_647;
 // 원문 조회 가능한 항목 — 한 번에 하나씩만 조회
 const VIEW_FULL_FIELDS = ["name", "email"] as const;
 type ViewFullField = (typeof VIEW_FULL_FIELDS)[number];
-const SUSPEND_EXPIRE_JOB = "user-suspend-expire";
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
@@ -40,6 +43,14 @@ function isViewFullField(field: unknown): field is ViewFullField {
   return VIEW_FULL_FIELDS.includes(field as ViewFullField);
 }
 
+/** 현재 기준 정지 상태 — 정지 중이 아니면 종료일시·사유를 비우고, 남아 있는 suspended 는 active 로 반환 */
+function currentSuspension(u: { status: string; suspendedUntil: Date | null; suspendReason: string | null }) {
+  if (isSuspended(u)) {
+    return { status: "suspended", suspendedUntil: u.suspendedUntil, suspendReason: u.suspendReason };
+  }
+  return { status: u.status === "suspended" ? "active" : u.status, suspendedUntil: null, suspendReason: null };
+}
+
 /** 이름·이메일은 마스킹하고, fullField 로 지정한 항목만 원문으로 반환 */
 function serializeUser(u: Record<string, unknown>, fullField?: ViewFullField) {
   const email = u.email as string;
@@ -48,10 +59,8 @@ function serializeUser(u: Record<string, unknown>, fullField?: ViewFullField) {
     idx: (u.idx as bigint).toString(),
     email: fullField === "email" ? email : maskEmail(email),
     name: fullField === "name" ? name : maskName(name),
-    status: u.status,
+    ...currentSuspension(u as Parameters<typeof currentSuspension>[0]),
     provider: u.provider ?? null,
-    suspendedUntil: u.suspendedUntil,
-    suspendReason: u.suspendReason,
     membershipTierId: u.membershipTierId ? String(u.membershipTierId as bigint) : null,
     createdAt: u.createdAt,
   };
@@ -59,8 +68,6 @@ function serializeUser(u: Record<string, unknown>, fullField?: ViewFullField) {
 
 @Injectable()
 export class AdminUsersService {
-  private readonly logger = new Logger(AdminUsersService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -86,59 +93,17 @@ export class AdminUsersService {
     }
   }
 
-  /** 정지 종료일시가 지난 회원을 해제하고 해제 건수를 반환 (무기한 정지는 대상 아님) */
-  async releaseExpiredSuspensions(): Promise<number> {
-    const expired = await this.prisma.user.findMany({
-      where: { status: "suspended", suspendedUntil: { lte: new Date() } },
-      select: { idx: true, status: true, suspendedUntil: true, suspendReason: true },
-    });
-    let released = 0;
-    for (const u of expired) {
-      if (await releaseExpiredSuspension(u, this.prisma, this.audit)) released++;
-    }
-    return released;
-  }
-
-  @Cron(CronExpression.EVERY_MINUTE)
-  private async runSuspendExpireCron(): Promise<void> {
-    try {
-      await this.releaseExpiredSuspensions();
-    } catch (e) {
-      const ymd = new Date()
-        .toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })
-        .replace(/-/g, "");
-      this.logger.warn(`정지 만료 해제 실패: ${String(e)}`);
-      await this.prisma.schedulerRunLog
-        .create({
-          data: {
-            jobName: SUSPEND_EXPIRE_JOB,
-            status: "FAILED",
-            startYmd: ymd,
-            endYmd: ymd,
-            startedAt: new Date(),
-            endedAt: new Date(),
-            errorMessage: e instanceof Error ? e.message : String(e),
-          },
-        })
-        .catch((err) => this.logger.warn(`${SUSPEND_EXPIRE_JOB} 실패 로그 기록 실패: ${String(err)}`));
-      return;
-    }
-    // 잡 성공 시 lastSuccessAt 갱신 (로그 행 미생성)
-    await this.prisma.schedulerJobSetting
-      .upsert({
-        where: { name: SUSPEND_EXPIRE_JOB },
-        update: { lastSuccessAt: new Date() },
-        create: { name: SUSPEND_EXPIRE_JOB, lastSuccessAt: new Date() },
-      })
-      .catch((e) => this.logger.warn(`${SUSPEND_EXPIRE_JOB} lastSuccessAt 갱신 실패: ${String(e)}`));
-  }
-
   async listUsers(query: AdminUserListQueryDto) {
+    await clearExpiredSuspensions(this.prisma);
+
     const page = query.page ?? 1;
     const skip = (page - 1) * PAGE_SIZE;
 
     const where: Record<string, unknown> = {};
-    if (query.status) where.status = query.status;
+    // 정지 기간이 끝난 회원은 정상으로 조회 (검색어의 OR 와 겹치지 않도록 AND 사용)
+    if (query.status === "active") where.AND = [activeUserWhere()];
+    else if (query.status === "suspended") where.AND = [suspendedUserWhere()];
+    else if (query.status) where.status = query.status;
     if (query.provider) where.provider = query.provider;
     const q = query.q?.trim();
     if (q) {
@@ -292,12 +257,16 @@ export class AdminUsersService {
     const user = await this.prisma.user.findUnique({ where: { idx: targetIdx }, select: { idx: true } });
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
 
-    const result = await this.audit.list({
-      targetType: "user",
-      targetId: targetIdx.toString(),
-      page: query.page ?? 1,
-      limit: AUDIT_PAGE_SIZE,
-    });
+    const result = await this.audit.list(
+      {
+        targetType: "user",
+        targetId: targetIdx.toString(),
+        page: query.page ?? 1,
+        limit: AUDIT_PAGE_SIZE,
+      },
+      // 예전 자동 해제 기록 제외 — 관리자가 직접 해제한 기록은 포함
+      { NOT: { action: "user.unsuspend", actorIdx: BigInt(SYSTEM_ACTOR_IDX) } },
+    );
     return {
       ...result,
       items: result.items.map((log) => ({
@@ -322,9 +291,9 @@ export class AdminUsersService {
     }
     await this.assertCanManageTarget(user, actor);
 
-    const before = { status: user.status, suspendedUntil: user.suspendedUntil, suspendReason: user.suspendReason };
+    const before = currentSuspension(user);
     const until = new Date(dto.until);
-    // 과거 종료일시 거부 — 정지하자마자 자동 해제되는 것을 방지
+    // 과거 종료일시 거부 — 정지하자마자 기간이 끝나는 것을 방지
     if (until.getTime() <= Date.now()) {
       throw new AppException(
         ErrorCode.INVALID_SUSPEND_UNTIL,
@@ -356,14 +325,15 @@ export class AdminUsersService {
     const user = await this.prisma.user.findUnique({ where: { idx: targetIdx } });
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
 
-    const before = { status: user.status, suspendedUntil: user.suspendedUntil };
+    const { status, suspendedUntil } = currentSuspension(user);
+    const before = { status, suspendedUntil };
     const notSuspended = () =>
       new AppException(ErrorCode.CONFLICT, "정지된 회원만 해제할 수 있습니다.", HttpStatus.CONFLICT);
-    if (user.status !== "suspended") throw notSuspended();
+    if (!isSuspended(user)) throw notSuspended();
 
-    // 조회 후 상태가 바뀐 경우(자동 해제 등)를 막기 위해 DB 기준으로 다시 확인
+    // 조회 후 상태가 바뀐 경우(정지 기간 종료 등)를 막기 위해 DB 기준으로 다시 확인
     const { count } = await this.prisma.user.updateMany({
-      where: { idx: targetIdx, status: "suspended" },
+      where: { idx: targetIdx, ...suspendedUserWhere() },
       data: { status: "active", suspendedUntil: null, suspendReason: null },
     });
     if (count === 0) throw notSuspended();

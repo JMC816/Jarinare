@@ -26,7 +26,6 @@ import {
   clearRefreshCookie,
   setRefreshCookie,
 } from "./helpers/refresh-cookie";
-import { AuditService } from "../audit/audit.service";
 
 @ApiTags("oauth")
 @Controller("oauth")
@@ -36,7 +35,6 @@ export class OAuthController {
     private readonly authService: AuthService,
     private readonly config: AppConfigService,
     private readonly prisma: PrismaService,
-    private readonly audit: AuditService,
   ) {}
 
   @Public()
@@ -89,7 +87,7 @@ export class OAuthController {
       );
     }
 
-    await checkSuspension(user, this.prisma, this.audit);
+    await checkSuspension(user, this.prisma);
 
     const { accessToken, refreshToken } =
       await this.authService.generateTokenPair(user);

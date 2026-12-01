@@ -1,6 +1,7 @@
 // @role: features/dashboard
 // @rule: 어드민 대시보드 집계 쿼리만 담당
 import { BadRequestException, Injectable } from "@nestjs/common";
+import { activeUserWhere } from "../auth/helpers/check-suspension";
 import { PrismaService } from "../prisma/prisma.service";
 import { ACTIVE } from "../seat/seat.constants";
 import { TravelStatService } from "../travel-stat/travel-stat.service";
@@ -48,7 +49,6 @@ export class DashboardService {
     const SETTINGS_STALE_THRESHOLDS: Record<string, number> = {
       "seat-change-expire": 10 * 60 * 1000, // 10분 (분 1회)
       "seat-hold-expire":   10 * 60 * 1000, // 10분 (분 1회)
-      "user-suspend-expire": 10 * 60 * 1000, // 10분 (분 1회)
     };
 
     const [
@@ -95,7 +95,7 @@ export class DashboardService {
       // 활성 사용자 (기간 내 로그인한 유저)
       this.prisma.user.count({
         where: {
-          status: "active",
+          ...activeUserWhere(now),
           lastLoginAt: { gte: start, lte: end },
         },
       }),

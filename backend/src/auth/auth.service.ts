@@ -5,7 +5,6 @@ import { AppConfigService } from "../config/app-config.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { User } from "../generated/prisma/client";
 import { checkSuspension } from "./helpers/check-suspension";
-import { AuditService } from "../audit/audit.service";
 
 /** 리프레시 토큰을 액세스 토큰에 담을 세션 식별자(sid)로 변환 — 원문 노출 방지용 해시 */
 export function toSessionId(refreshToken: string): string {
@@ -23,7 +22,6 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: AppConfigService,
-    private readonly audit: AuditService,
   ) {}
 
   generateAccessToken(
@@ -91,7 +89,7 @@ export class AuthService {
       throw new UnauthorizedException("리프레시 토큰이 만료되었습니다.");
     }
 
-    await checkSuspension(user, this.prisma, this.audit);
+    await checkSuspension(user, this.prisma);
 
     return this.generateTokenPair(user);
   }

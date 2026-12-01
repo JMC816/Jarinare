@@ -21,7 +21,6 @@ const JOB_META: Record<string, { description: string; cronFallback: string }> = 
   "notification-drop":   { description: "알림 파티션 삭제",        cronFallback: "5 0 1 * *" },
   "seat-change-expire":  { description: "좌석 변경 요청 만료",     cronFallback: "* * * * *" },
   "seat-hold-expire":    { description: "좌석 선점 만료 해제",     cronFallback: "* * * * *" },
-  "user-suspend-expire": { description: "회원 정지 기간 만료 해제", cronFallback: "* * * * *" },
 };
 
 @Injectable()

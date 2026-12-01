@@ -1,79 +1,81 @@
-import { HttpStatus } from "@nestjs/common";
-import { checkSuspension } from "./check-suspension";
+import { HttpStatus, Logger } from "@nestjs/common";
+import { activeUserWhere, checkSuspension, isSuspended, suspendedUserWhere } from "./check-suspension";
 import { ErrorCode } from "../../common/errors/error-code";
 import type { PrismaService } from "../../prisma/prisma.service";
-import { SYSTEM_ACTOR_IDX, type AuditService } from "../../audit/audit.service";
 
-function setup(updatedCount = 1) {
-  const prisma = {
-    user: {
-      updateMany: jest.fn().mockResolvedValue({ count: updatedCount }),
-    },
-  };
-  const audit = { log: jest.fn() };
-  return {
-    prisma,
-    audit,
-    run: (user: Parameters<typeof checkSuspension>[0]) =>
-      checkSuspension(user, prisma as unknown as PrismaService, audit as unknown as AuditService),
-  };
-}
+const NOW = new Date("2026-12-05T09:00:00.000Z");
+const at = (ms: number) => new Date(NOW.getTime() + ms);
+
+describe("정지 여부 판단", () => {
+  it.each([
+    ["종료일시 없음", null, false],
+    ["종료 1ms 전", at(1), true],
+    ["종료 시각", at(0), false],
+    ["종료 1ms 후", at(-1), false],
+  ])("%s (%p) → %p", (_name, suspendedUntil, expected) => {
+    expect(isSuspended({ suspendedUntil }, NOW)).toBe(expected);
+  });
+
+  it.each(["active", "suspended"])("status(%s)와 무관하게 종료일시로만 판단한다", (status) => {
+    const user = (suspendedUntil: Date | null) => ({ status, suspendedUntil });
+    expect(isSuspended(user(at(1)), NOW)).toBe(true);
+    expect(isSuspended(user(null), NOW)).toBe(false);
+  });
+
+  it("조회 조건도 같은 기준을 쓴다 (종료 시각부터 정상 회원)", () => {
+    expect(suspendedUserWhere(NOW)).toEqual({ suspendedUntil: { gt: NOW } });
+    expect(activeUserWhere(NOW)).toEqual({
+      status: { not: "withdrawn" },
+      OR: [{ suspendedUntil: null }, { suspendedUntil: { lte: NOW } }],
+    });
+  });
+});
 
 describe("checkSuspension", () => {
-  it("status가 suspended가 아니면 통과한다", async () => {
-    const { prisma, audit, run } = setup();
-    await expect(run({ idx: 1n, status: "active", suspendedUntil: null })).resolves.toBeUndefined();
-    expect(prisma.user.updateMany).not.toHaveBeenCalled();
-    expect(audit.log).not.toHaveBeenCalled();
+  function setup() {
+    const prisma = { user: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) } };
+    const run = (suspendedUntil: Date | null) =>
+      checkSuspension({ idx: 5n, suspendedUntil }, prisma as unknown as PrismaService);
+    return { prisma, run };
+  }
+
+  beforeEach(() => jest.useFakeTimers().setSystemTime(NOW));
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
-  it("정지 중이고 suspendedUntil이 미래이면 403 ACCOUNT_SUSPENDED를 던진다", async () => {
-    const { prisma, audit, run } = setup();
-    const future = new Date(Date.now() + 1000 * 60 * 60);
-    await expect(run({ idx: 1n, status: "suspended", suspendedUntil: future })).rejects.toMatchObject({
+  it("정지 중이면 403 ACCOUNT_SUSPENDED 를 던지고 DB 값을 지우지 않는다", async () => {
+    const { prisma, run } = setup();
+    await expect(run(at(1))).rejects.toMatchObject({
       code: ErrorCode.ACCOUNT_SUSPENDED,
       status: HttpStatus.FORBIDDEN,
     });
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
-    expect(audit.log).not.toHaveBeenCalled();
   });
 
-  it("suspendedUntil이 null이면 403 ACCOUNT_SUSPENDED를 던진다", async () => {
-    const { prisma, audit, run } = setup();
-    await expect(run({ idx: 1n, status: "suspended", suspendedUntil: null })).rejects.toMatchObject({
-      code: ErrorCode.ACCOUNT_SUSPENDED,
-      status: HttpStatus.FORBIDDEN,
-    });
+  it("종료일시가 없으면 DB 를 수정하지 않고 통과한다", async () => {
+    const { prisma, run } = setup();
+    await expect(run(null)).resolves.toBeUndefined();
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
-    expect(audit.log).not.toHaveBeenCalled();
   });
 
-  it("정지 만료(suspendedUntil이 과거)이면 active로 복원하고 시스템 감사 로그를 남긴다", async () => {
-    const { prisma, audit, run } = setup(1);
-    const past = new Date(Date.now() - 1000);
-    await expect(
-      run({ idx: 2n, status: "suspended", suspendedUntil: past, suspendReason: "스팸" }),
-    ).resolves.toBeUndefined();
+  it.each([0, -1])("종료 시각이 됐거나 지났으면(%dms) 남은 정지 값을 지우고 통과한다", async (ms) => {
+    const { prisma, run } = setup();
+    await expect(run(at(ms))).resolves.toBeUndefined();
+    // 조회 후 다시 정지된 회원은 지우지 않도록 종료일시를 다시 확인, 탈퇴 회원은 제외
+    expect(prisma.user.updateMany).toHaveBeenCalledTimes(1);
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { idx: 2n, status: "suspended", suspendedUntil: { lte: expect.any(Date) } },
+      where: { idx: 5n, status: { not: "withdrawn" }, suspendedUntil: { lte: NOW } },
       data: { status: "active", suspendedUntil: null, suspendReason: null },
     });
-    expect(audit.log).toHaveBeenCalledWith({
-      actorIdx: SYSTEM_ACTOR_IDX,
-      action: "user.unsuspend",
-      targetType: "user",
-      targetId: "2",
-      before: { status: "suspended", suspendedUntil: past, suspendReason: "스팸" },
-      after: { status: "active" },
-      reason: "정지 기간 만료 자동 해제",
-      // createdAt 을 넘기지 않음 — 기록 시각은 실제 해제 시각 (종료일시는 before 에 있음)
-    });
   });
 
-  it("동시 요청으로 이미 해제된 경우(count 0) 감사 로그를 중복 기록하지 않는다", async () => {
-    const { audit, run } = setup(0);
-    const past = new Date(Date.now() - 1000);
-    await expect(run({ idx: 2n, status: "suspended", suspendedUntil: past })).resolves.toBeUndefined();
-    expect(audit.log).not.toHaveBeenCalled();
+  it("값을 지우지 못해도 로그만 남기고 통과한다", async () => {
+    const { prisma, run } = setup();
+    const error = jest.spyOn(Logger.prototype, "error").mockImplementation();
+    prisma.user.updateMany.mockRejectedValueOnce(new Error("DB down"));
+    await expect(run(at(-1))).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalledTimes(1);
   });
 });

@@ -244,7 +244,7 @@ const UserDetailPanel = ({ idx }: Props) => {
                     hour: '2-digit',
                     minute: '2-digit',
                   })
-                : '무기한'}
+                : '-'}
             </p>
             {data.suspendReason && (
               <p className="mt-1 text-sm text-red">사유: {data.suspendReason}</p>

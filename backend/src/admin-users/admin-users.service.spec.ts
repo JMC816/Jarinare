@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { Logger } from "@nestjs/common";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { AdminUsersService } from "./admin-users.service";
@@ -14,101 +15,6 @@ import {
   AdminUserListQueryDto,
   SuspendUserDto,
 } from "./dto/admin-users.dto";
-
-function setup() {
-  const prisma = {
-    user: {
-      findMany: jest.fn().mockResolvedValue([]),
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-    },
-    schedulerRunLog: { create: jest.fn().mockResolvedValue({}) },
-    schedulerJobSetting: { upsert: jest.fn().mockResolvedValue({}) },
-  };
-  const audit = { log: jest.fn() };
-  const service = new AdminUsersService(prisma as any, audit as any, {} as any);
-  const runCron = () => (service as any).runSuspendExpireCron() as Promise<void>;
-  return { prisma, audit, service, runCron };
-}
-
-describe("AdminUsersService — 정지 만료 자동 해제", () => {
-  it("정지 중이고 종료일시가 지난 회원만 조회한다 (무기한 정지 제외)", async () => {
-    const { prisma, service } = setup();
-    await service.releaseExpiredSuspensions();
-    const where = prisma.user.findMany.mock.calls[0][0].where;
-    expect(where.status).toBe("suspended");
-    expect(where.suspendedUntil.lte).toBeInstanceOf(Date);
-  });
-
-  it("만료 회원을 해제하고 시스템 감사 로그를 남긴다 (종료일시는 before, 기록 시각은 실제 시각)", async () => {
-    const { prisma, audit, service } = setup();
-    const until = new Date("2026-11-29T13:56:00.000Z");
-    prisma.user.findMany.mockResolvedValueOnce([
-      { idx: 5n, status: "suspended", suspendedUntil: until, suspendReason: "스팸" },
-    ]);
-
-    await expect(service.releaseExpiredSuspensions()).resolves.toBe(1);
-    expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { idx: 5n, status: "suspended", suspendedUntil: { lte: expect.any(Date) } },
-      data: { status: "active", suspendedUntil: null, suspendReason: null },
-    });
-    expect(audit.log).toHaveBeenCalledWith(
-      expect.objectContaining({
-        actorIdx: SYSTEM_ACTOR_IDX,
-        action: "user.unsuspend",
-        targetId: "5",
-        before: { status: "suspended", suspendedUntil: until, suspendReason: "스팸" },
-      }),
-    );
-    expect(audit.log.mock.calls[0][0]).not.toHaveProperty("createdAt");
-  });
-
-  it("접속 처리로 이미 해제된 회원(count 0)은 기록하지 않는다", async () => {
-    const { prisma, audit, service } = setup();
-    prisma.user.findMany.mockResolvedValueOnce([
-      { idx: 5n, status: "suspended", suspendedUntil: new Date(Date.now() - 1000), suspendReason: null },
-    ]);
-    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
-
-    await expect(service.releaseExpiredSuspensions()).resolves.toBe(0);
-    expect(audit.log).not.toHaveBeenCalled();
-  });
-
-  it("조회 후 다시 정지된 회원(종료일시 재확인 불일치 → count 0)은 풀지 않고 기록하지 않는다", async () => {
-    const { prisma, audit, service } = setup();
-    prisma.user.findMany.mockResolvedValueOnce([
-      { idx: 7n, status: "suspended", suspendedUntil: new Date(Date.now() - 1000), suspendReason: null },
-    ]);
-    // 그 사이 어드민이 12/31까지 재정지 → DB 조건(suspendedUntil <= now)에 안 맞아 0건
-    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
-
-    await expect(service.releaseExpiredSuspensions()).resolves.toBe(0);
-    expect(prisma.user.updateMany.mock.calls[0][0].where.suspendedUntil.lte).toBeInstanceOf(Date);
-    expect(audit.log).not.toHaveBeenCalled();
-  });
-
-  it("크론 성공 시 lastSuccessAt 을 갱신한다", async () => {
-    const { prisma, runCron } = setup();
-    await runCron();
-    expect(prisma.schedulerJobSetting.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { name: "user-suspend-expire" } }),
-    );
-    expect(prisma.schedulerRunLog.create).not.toHaveBeenCalled();
-  });
-
-  it("크론 실패 시 FAILED 실행 로그를 남기고 예외를 밖으로 던지지 않는다", async () => {
-    const { prisma, runCron } = setup();
-    prisma.user.findMany.mockRejectedValueOnce(new Error("DB down"));
-    await expect(runCron()).resolves.toBeUndefined();
-    expect(prisma.schedulerRunLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        jobName: "user-suspend-expire",
-        status: "FAILED",
-        errorMessage: "DB down",
-      }),
-    });
-    expect(prisma.schedulerJobSetting.upsert).not.toHaveBeenCalled();
-  });
-});
 
 describe("AdminUsersService.suspendUser — 종료일시 검증", () => {
   function make() {
@@ -213,7 +119,8 @@ describe("AdminUsersService.listUsers — 검색 대상·정렬", () => {
     // 목록과 전체 건수는 항상 같은 조건이어야 한다
     const run = async (query: AdminUserListQueryDto) => {
       await service.listUsers(query);
-      const args = prisma.user.findMany.mock.calls[0][0];
+      // 첫 번째 findMany 는 만료된 정지 값 정리용, 마지막이 목록 조회
+      const args = prisma.user.findMany.mock.calls.at(-1)[0];
       expect(prisma.user.count).toHaveBeenCalledWith({ where: args.where });
       return args;
     };
@@ -258,7 +165,23 @@ describe("AdminUsersService.listUsers — 검색 대상·정렬", () => {
 
   it("상태·가입 경로 조건과 검색 대상을 함께 적용한다", async () => {
     const { where } = await setupList().run({ q: "kim", field: "name", status: "active", provider: "kakao" });
-    expect(where).toEqual({ status: "active", provider: "kakao", OR: [{ name: { contains: "kim" } }] });
+    expect(where).toEqual({
+      AND: [
+        {
+          status: { not: "withdrawn" },
+          OR: [{ suspendedUntil: null }, { suspendedUntil: { lte: expect.any(Date) } }],
+        },
+      ],
+      provider: "kakao",
+      OR: [{ name: { contains: "kim" } }],
+    });
+  });
+
+  it("정지 필터는 현재 정지 중인 회원만, 탈퇴 필터는 status 로 조회한다", async () => {
+    expect((await setupList().run({ status: "suspended" })).where).toEqual({
+      AND: [{ suspendedUntil: { gt: expect.any(Date) } }],
+    });
+    expect((await setupList().run({ status: "withdrawn" })).where).toEqual({ status: "withdrawn" });
   });
 
   it.each([
@@ -335,7 +258,7 @@ describe("AdminUsersService — 정지·해제·강제 로그아웃 조건", () 
   }
 
   describe("정지 해제", () => {
-    it.each(["active", "withdrawn"])("%s 회원이면 409 를 던지고 변경·기록하지 않는다", async (status) => {
+    it.each(["active", "withdrawn", "suspended"])("종료일시가 없는 %s 회원이면 409 를 던지고 변경·기록하지 않는다", async (status) => {
       const { service, expectUnchanged } = make({ status });
       await expect(service.unsuspendUser(9n, operator, undefined)).rejects.toMatchObject({
         code: "CONFLICT",
@@ -344,11 +267,17 @@ describe("AdminUsersService — 정지·해제·강제 로그아웃 조건", () 
       expectUnchanged();
     });
 
+    it("정지 기간이 끝난 회원이면 409 를 던지고 변경·기록하지 않는다", async () => {
+      const { service, expectUnchanged } = make({ status: "suspended", suspendedUntil: new Date(Date.now() - 1) });
+      await expect(service.unsuspendUser(9n, operator, undefined)).rejects.toMatchObject({ status: 409 });
+      expectUnchanged();
+    });
+
     it("정지된 회원이면 DB 상태를 다시 확인하며 해제하고 감사 로그를 남긴다", async () => {
-      const { prisma, audit, service } = make({ status: "suspended" });
+      const { prisma, audit, service } = make({ status: "suspended", suspendedUntil: new Date(Date.now() + 60_000) });
       await expect(service.unsuspendUser(9n, operator, undefined)).resolves.toEqual({ success: true });
       expect(prisma.user.updateMany).toHaveBeenCalledWith({
-        where: { idx: 9n, status: "suspended" },
+        where: { idx: 9n, suspendedUntil: { gt: expect.any(Date) } },
         data: { status: "active", suspendedUntil: null, suspendReason: null },
       });
       expect(audit.log).toHaveBeenCalledTimes(1);
@@ -356,7 +285,7 @@ describe("AdminUsersService — 정지·해제·강제 로그아웃 조건", () 
     });
 
     it("조회 후 이미 해제됐으면(count 0) 409 를 던지고 기록하지 않는다", async () => {
-      const { prisma, audit, service } = make({ status: "suspended" });
+      const { prisma, audit, service } = make({ status: "suspended", suspendedUntil: new Date(Date.now() + 60_000) });
       prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
       await expect(service.unsuspendUser(9n, operator, undefined)).rejects.toMatchObject({ status: 409 });
       expect(audit.log).not.toHaveBeenCalled();
@@ -450,7 +379,11 @@ describe("AdminUsersService — 회원별 게시글·어드민 작업 조회", (
 
     expect(result).toEqual({ items: [item], total: 1, page: 1, totalPages: 1 });
     expect(result.items[0]).not.toHaveProperty("ip");
-    expect(audit.list).toHaveBeenCalledWith({ targetType: "user", targetId: "9", page: 1, limit: 10 });
+    // 자동 해제(시스템) 기록만 제외하고, 관리자가 직접 해제한 기록은 조회한다
+    expect(audit.list).toHaveBeenCalledWith(
+      { targetType: "user", targetId: "9", page: 1, limit: 10 },
+      { NOT: { action: "user.unsuspend", actorIdx: BigInt(SYSTEM_ACTOR_IDX) } },
+    );
   });
 
   it.each(["listBoards", "listAuditLogs"] as const)("%s — 없는 회원이면 404, 이력을 조회하지 않는다", async (method) => {
@@ -571,5 +504,102 @@ describe("포인트·정지 DTO — 금액 범위, 사유 공백", () => {
       expect(fields).toEqual([]);
       expect(dto.reason).toBe("가".repeat(255));
     });
+  });
+});
+
+describe("AdminUsersService — 정지 기간이 끝난 회원 표시", () => {
+  const base = {
+    idx: 9n, name: "홍길동", email: "hong@a.com", status: "suspended", suspendReason: "스팸",
+    provider: "email", membershipTierId: null, adminRoleId: null, createdAt: new Date(), point: 0,
+  };
+  const actor: AuthUser = { idx: 1, email: "sa@a.com", role: "super_admin" };
+
+  function make(suspendedUntil: Date | null) {
+    const user = { ...base, suspendedUntil };
+    const prisma = {
+      user: {
+        count: jest.fn().mockResolvedValue(1),
+        findMany: jest.fn().mockResolvedValue([user]),
+        findUnique: jest.fn().mockResolvedValue(user),
+        update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+    };
+    const audit = { log: jest.fn() };
+    return { audit, service: new AdminUsersService(prisma as any, audit as any, {} as any) };
+  }
+
+  it.each([new Date(Date.now() - 1), null])("종료일시가 지났거나 없으면(%p) 목록·상세에서 정상 회원으로 보여준다", async (until) => {
+    const { service } = make(until);
+    const expected = { status: "active", suspendedUntil: null, suspendReason: null };
+    expect((await service.listUsers({})).data[0]).toMatchObject(expected);
+    expect(await service.getUser(9n, actor, undefined, false)).toMatchObject(expected);
+  });
+
+  it("정지 중이면 정지 정보를 그대로 보여준다", async () => {
+    const until = new Date(Date.now() + 60_000);
+    const { service } = make(until);
+    const expected = { status: "suspended", suspendedUntil: until, suspendReason: "스팸" };
+    expect((await service.listUsers({})).data[0]).toMatchObject(expected);
+    expect(await service.getUser(9n, actor, undefined, false)).toMatchObject(expected);
+  });
+
+  it("기간이 끝난 회원을 다시 정지하면 변경 전 상태를 정상으로 기록한다", async () => {
+    const { audit, service } = make(new Date(Date.now() - 1));
+    const until = new Date(Date.now() + 60_000).toISOString();
+    await service.suspendUser(9n, { until, reason: "재정지" }, actor, undefined);
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({ before: { status: "active", suspendedUntil: null, suspendReason: null } }),
+    );
+  });
+});
+
+describe("AdminUsersService.listUsers — 만료된 정지 값 정리", () => {
+  const expiredWhere = { status: { not: "withdrawn" }, suspendedUntil: { lte: expect.any(Date) } };
+
+  function make(expired: { idx: bigint }[]) {
+    const prisma = {
+      user: {
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]).mockResolvedValueOnce(expired),
+        updateMany: jest.fn().mockResolvedValue({ count: expired.length }),
+      },
+      $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+    };
+    const audit = { log: jest.fn() };
+    return { prisma, audit, service: new AdminUsersService(prisma as any, audit as any, {} as any) };
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it("기간이 끝난 회원의 값을 먼저 지운 뒤 목록을 조회하고, 감사 로그는 남기지 않는다", async () => {
+    const { prisma, audit, service } = make([{ idx: 5n }, { idx: 7n }]);
+    await service.listUsers({});
+    expect(prisma.user.findMany.mock.calls[0][0]).toEqual({ where: expiredWhere, select: { idx: true } });
+    // 찾은 뒤 다시 정지된 회원은 지우지 않도록 종료일시를 다시 확인
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { idx: { in: [5n, 7n] }, ...expiredWhere },
+      data: { status: "active", suspendedUntil: null, suspendReason: null },
+    });
+    expect(prisma.user.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.user.findMany.mock.invocationCallOrder[1],
+    );
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+
+  it("기간이 끝난 회원이 없으면 DB 를 수정하지 않는다", async () => {
+    const { prisma, service } = make([]);
+    await service.listUsers({});
+    expect(prisma.user.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("정리에 실패해도 로그만 남기고 목록을 반환한다", async () => {
+    const { prisma, service } = make([{ idx: 5n }]);
+    const error = jest.spyOn(Logger.prototype, "error").mockImplementation();
+    prisma.user.updateMany.mockRejectedValueOnce(new Error("DB down"));
+    await expect(service.listUsers({})).resolves.toMatchObject({ data: [], total: 0 });
+    expect(error).toHaveBeenCalledTimes(1);
   });
 });

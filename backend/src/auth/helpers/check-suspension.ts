@@ -1,63 +1,92 @@
-import { HttpStatus } from "@nestjs/common";
+import { HttpStatus, Logger } from "@nestjs/common";
 import { AppException } from "../../common/errors/app.exception";
 import { ErrorCode } from "../../common/errors/error-code";
-import { PrismaService } from "../../prisma/prisma.service";
-import { AuditService, SYSTEM_ACTOR_IDX } from "../../audit/audit.service";
+import type { Prisma } from "../../generated/prisma/client";
+import type { PrismaService } from "../../prisma/prisma.service";
+
+const logger = new Logger("Suspension");
 
 export interface SuspensionState {
-  idx: bigint;
-  status: string;
   suspendedUntil: Date | null;
-  suspendReason?: string | null;
 }
 
 /**
- * 만료된 정지를 active 로 되돌리고 시스템 감사 로그를 남긴다 (접속 시 확인·스케줄러 공용).
- * 동시 처리 중 실제로 해제한 1건만 기록한다. 정지 종료일시는 before 에 남는다.
+ * 현재 정지 중인지 종료일시(suspendedUntil)만으로 판단한다.
+ *  - null: 정지 아님
+ *  - 현재 시각 < 종료일시: 정지 중
+ *  - 현재 시각 >= 종료일시: 정지 끝남
+ * 기간이 끝나도 값을 정리하기 전까지 DB 의 status 는 suspended 로 남으므로 status 로 판단하지 않는다.
  */
-export async function releaseExpiredSuspension(
-  user: SuspensionState,
-  prisma: PrismaService,
-  audit: AuditService,
-): Promise<boolean> {
-  // 해제 직전 DB 기준으로 만료 여부 재확인 — 조회 후 다시 정지된 회원은 풀지 않음
-  const { count } = await prisma.user.updateMany({
-    where: { idx: user.idx, status: "suspended", suspendedUntil: { lte: new Date() } },
-    data: { status: "active", suspendedUntil: null, suspendReason: null },
-  });
-  if (count === 0) return false;
-
-  audit.log({
-    actorIdx: SYSTEM_ACTOR_IDX,
-    action: "user.unsuspend",
-    targetType: "user",
-    targetId: user.idx.toString(),
-    before: {
-      status: "suspended",
-      suspendedUntil: user.suspendedUntil,
-      suspendReason: user.suspendReason ?? null,
-    },
-    after: { status: "active" },
-    reason: "정지 기간 만료 자동 해제",
-  });
-  return true;
+export function isSuspended(user: SuspensionState, now = new Date()): boolean {
+  return user.suspendedUntil !== null && now < user.suspendedUntil;
 }
 
+/** 현재 정지 중인 회원 조회 조건 (isSuspended 와 같은 기준) */
+export function suspendedUserWhere(now = new Date()): Prisma.UserWhereInput {
+  return { suspendedUntil: { gt: now } };
+}
+
+/** 정상 회원 조회 조건 — 정지 기간이 끝난 회원 포함, 탈퇴 회원 제외 */
+export function activeUserWhere(now = new Date()): Prisma.UserWhereInput {
+  return {
+    status: { not: "withdrawn" },
+    OR: [{ suspendedUntil: null }, { suspendedUntil: { lte: now } }],
+  };
+}
+
+/** 값을 정리할 회원 — 정지 기간이 끝났고 탈퇴하지 않은 회원 */
+const expiredUserWhere = (now: Date) =>
+  ({ status: { not: "withdrawn" }, suspendedUntil: { lte: now } }) satisfies Prisma.UserWhereInput;
+
+const CLEARED_SUSPENSION = { status: "active", suspendedUntil: null, suspendReason: null };
+
+/** 정리 실패는 로그만 남긴다 — 정리는 해제 조건이 아니므로 접속·조회를 막지 않음 */
+function logClearFailure(target: string, e: unknown): void {
+  logger.error(`만료된 정지 값 정리 실패 (${target}): ${e instanceof Error ? e.message : String(e)}`);
+}
+
+/**
+ * 정지 중이면 403. 정지 기간이 끝났으면 DB 에 남은 정지 값을 지우고 통과시킨다.
+ * 감사 로그는 남기지 않는다.
+ */
 export async function checkSuspension(
-  user: SuspensionState,
+  user: SuspensionState & { idx: bigint },
   prisma: PrismaService,
-  audit: AuditService,
 ): Promise<void> {
-  if (user.status !== "suspended") return;
-
-  if (user.suspendedUntil && user.suspendedUntil <= new Date()) {
-    await releaseExpiredSuspension(user, prisma, audit);
-    return;
+  const now = new Date();
+  if (isSuspended(user, now)) {
+    throw new AppException(
+      ErrorCode.ACCOUNT_SUSPENDED,
+      "정지된 계정입니다. 고객센터에 문의해 주세요.",
+      HttpStatus.FORBIDDEN,
+    );
   }
+  if (user.suspendedUntil === null) return;
 
-  throw new AppException(
-    ErrorCode.ACCOUNT_SUSPENDED,
-    "정지된 계정입니다. 고객센터에 문의해 주세요.",
-    HttpStatus.FORBIDDEN,
-  );
+  try {
+    await prisma.user.updateMany({
+      // 조회 후 다시 정지된 회원은 지우지 않도록 종료일시를 다시 확인
+      where: { idx: user.idx, ...expiredUserWhere(now) },
+      data: CLEARED_SUSPENSION,
+    });
+  } catch (e) {
+    logClearFailure(`idx=${user.idx}`, e);
+  }
+}
+
+/** 정지 기간이 끝난 모든 회원의 남은 정지 값을 지운다 (어드민 회원 목록 조회 시). 감사 로그는 남기지 않는다. */
+export async function clearExpiredSuspensions(prisma: PrismaService): Promise<void> {
+  const where = expiredUserWhere(new Date());
+  try {
+    // suspendedUntil 에 인덱스가 없어 바로 수정하면 회원 전체가 잠길 수 있으므로, 대상을 먼저 찾아 그 회원만 수정
+    const expired = await prisma.user.findMany({ where, select: { idx: true } });
+    if (expired.length === 0) return;
+    await prisma.user.updateMany({
+      // 찾은 뒤 다시 정지된 회원은 지우지 않도록 종료일시를 다시 확인
+      where: { idx: { in: expired.map((u) => u.idx) }, ...where },
+      data: CLEARED_SUSPENSION,
+    });
+  } catch (e) {
+    logClearFailure("회원 목록", e);
+  }
 }

@@ -156,7 +156,12 @@ const PointTable = ({ idx }: { idx: string }) => {
             {isEarn ? '+' : ''}
             {p.amount.toLocaleString()}P
           </td>
-          <td className="px-3 py-2.5 text-gray-600">{POINT_REASON_LABEL[p.reason] ?? p.reason}</td>
+          <td className="px-3 py-2.5 text-gray-600">
+            {POINT_REASON_LABEL[p.reason] ?? p.reason}
+            {p.memo && (
+              <p className="mt-0.5 break-all text-tiny font-normal text-gray-400">{p.memo}</p>
+            )}
+          </td>
         </tr>
       );
     });

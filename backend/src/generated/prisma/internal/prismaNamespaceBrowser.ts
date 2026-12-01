@@ -414,6 +414,7 @@ export const PointHistoryScalarFieldEnum = {
   userIdx: 'userIdx',
   amount: 'amount',
   reason: 'reason',
+  memo: 'memo',
   createdAt: 'createdAt'
 } as const
 
@@ -727,7 +728,8 @@ export type SeatChangeRequestOrderByRelevanceFieldEnum = (typeof SeatChangeReque
 
 
 export const PointHistoryOrderByRelevanceFieldEnum = {
-  reason: 'reason'
+  reason: 'reason',
+  memo: 'memo'
 } as const
 
 export type PointHistoryOrderByRelevanceFieldEnum = (typeof PointHistoryOrderByRelevanceFieldEnum)[keyof typeof PointHistoryOrderByRelevanceFieldEnum]

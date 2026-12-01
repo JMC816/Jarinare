@@ -8,7 +8,12 @@ import { AuditController } from "../audit/audit.controller";
 import { AdminBoardController } from "../admin-board/admin-board.controller";
 import { PERMISSIONS_KEY } from "../auth/decorators/permissions.decorator";
 import { AdminUsersController } from "./admin-users.controller";
-import { AdminUserHistoryQueryDto, AdminUserListQueryDto } from "./dto/admin-users.dto";
+import {
+  AdjustPointDto,
+  AdminUserHistoryQueryDto,
+  AdminUserListQueryDto,
+  SuspendUserDto,
+} from "./dto/admin-users.dto";
 
 function setup() {
   const prisma = {
@@ -479,4 +484,91 @@ describe("회원별 이력 API — 권한·파라미터", () => {
       expect(errors.map((e) => e.property)).toEqual([key]);
     },
   );
+});
+
+describe("AdminUsersService — 포인트 조정", () => {
+  const actor: AuthUser = { idx: 1, email: "sa@a.com", role: "super_admin", adminRoleCode: "SUPER_ADMIN" };
+  const INT_MAX = 2_147_483_647;
+
+  function make(balance: number) {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ point: balance }]),
+      user: { update: jest.fn().mockResolvedValue({}) },
+      pointHistory: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const prisma = { $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)) };
+    const audit = { log: jest.fn() };
+    const service = new AdminUsersService(prisma as any, audit as any, {} as any);
+    return { tx, audit, service };
+  }
+
+  it("입력한 사유를 포인트 이력의 memo 에 저장한다", async () => {
+    const { tx, service } = make(0);
+    await service.adjustPoints(9n, { amount: 1000, reason: "이벤트 보상" }, actor, undefined);
+    expect(tx.pointHistory.create).toHaveBeenCalledWith({
+      data: { userIdx: 9n, amount: 1000, reason: "ADMIN_ADJUST", memo: "이벤트 보상" },
+    });
+  });
+
+  it("지급 후 잔액이 INT 최댓값을 넘으면 400 을 던지고 변경·기록하지 않는다", async () => {
+    const { tx, audit, service } = make(INT_MAX - 999);
+    await expect(
+      service.adjustPoints(9n, { amount: 1000, reason: "사유" }, actor, undefined),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
+    expect(tx.user.update).not.toHaveBeenCalled();
+    expect(tx.pointHistory.create).not.toHaveBeenCalled();
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+
+  it("지급 후 잔액이 INT 최댓값과 같으면 처리한다", async () => {
+    const { service } = make(INT_MAX - 1000);
+    await expect(
+      service.adjustPoints(9n, { amount: 1000, reason: "사유" }, actor, undefined),
+    ).resolves.toMatchObject({ success: true, point: INT_MAX });
+  });
+
+  it("포인트 이력 조회에 memo 를 포함한다", async () => {
+    const row = { id: 1n, amount: 1000, reason: "ADMIN_ADJUST", memo: "이벤트 보상", createdAt: new Date() };
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ idx: 9n }) },
+      pointHistory: { count: jest.fn().mockResolvedValue(1), findMany: jest.fn().mockResolvedValue([row]) },
+      $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+    };
+    const service = new AdminUsersService(prisma as any, {} as any, {} as any);
+    const result = await service.listPointHistories(9n, {});
+    expect(prisma.pointHistory.findMany.mock.calls[0][0].select).toMatchObject({ reason: true, memo: true });
+    expect(result.data).toEqual([{ ...row, id: "1" }]);
+  });
+});
+
+describe("포인트·정지 DTO — 금액 범위, 사유 공백", () => {
+  const check = async (cls: new () => object, body: object) => {
+    const dto = plainToInstance(cls, body) as { reason: string };
+    const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+    return { dto, fields: errors.map((e) => e.property) };
+  };
+  const until = "2099-01-01T00:00:00.000Z";
+
+  it.each([1, -1, 1_000_000, -1_000_000])("금액 %d 은 통과한다", async (amount) => {
+    expect((await check(AdjustPointDto, { amount, reason: "사유" })).fields).toEqual([]);
+  });
+
+  it.each([1_000_001, -1_000_001, 2_147_483_648, 1e21, 1.5, "1000"])("금액 %p 은 거부한다", async (amount) => {
+    expect((await check(AdjustPointDto, { amount, reason: "사유" })).fields).toEqual(["amount"]);
+  });
+
+  describe.each([
+    ["포인트", AdjustPointDto, { amount: 1000 }],
+    ["정지", SuspendUserDto, { until }],
+  ] as [string, new () => object, object][])("%s 사유", (_name, cls, base) => {
+    it.each(["", "   ", "\n\t ", undefined, null, 123, "가".repeat(256)])("%p 은 거부한다", async (reason) => {
+      expect((await check(cls, { ...base, reason })).fields).toEqual(["reason"]);
+    });
+
+    it("앞뒤 공백을 제거하고, 제거한 길이로 255자까지 허용한다", async () => {
+      const { dto, fields } = await check(cls, { ...base, reason: `  ${"가".repeat(255)}\n` });
+      expect(fields).toEqual([]);
+      expect(dto.reason).toBe("가".repeat(255));
+    });
+  });
 });

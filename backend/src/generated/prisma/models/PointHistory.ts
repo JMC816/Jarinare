@@ -43,6 +43,7 @@ export type PointHistoryMinAggregateOutputType = {
   userIdx: bigint | null
   amount: number | null
   reason: string | null
+  memo: string | null
   createdAt: Date | null
 }
 
@@ -51,6 +52,7 @@ export type PointHistoryMaxAggregateOutputType = {
   userIdx: bigint | null
   amount: number | null
   reason: string | null
+  memo: string | null
   createdAt: Date | null
 }
 
@@ -59,6 +61,7 @@ export type PointHistoryCountAggregateOutputType = {
   userIdx: number
   amount: number
   reason: number
+  memo: number
   createdAt: number
   _all: number
 }
@@ -81,6 +84,7 @@ export type PointHistoryMinAggregateInputType = {
   userIdx?: true
   amount?: true
   reason?: true
+  memo?: true
   createdAt?: true
 }
 
@@ -89,6 +93,7 @@ export type PointHistoryMaxAggregateInputType = {
   userIdx?: true
   amount?: true
   reason?: true
+  memo?: true
   createdAt?: true
 }
 
@@ -97,6 +102,7 @@ export type PointHistoryCountAggregateInputType = {
   userIdx?: true
   amount?: true
   reason?: true
+  memo?: true
   createdAt?: true
   _all?: true
 }
@@ -192,6 +198,7 @@ export type PointHistoryGroupByOutputType = {
   userIdx: bigint
   amount: number
   reason: string
+  memo: string | null
   createdAt: Date
   _count: PointHistoryCountAggregateOutputType | null
   _avg: PointHistoryAvgAggregateOutputType | null
@@ -223,6 +230,7 @@ export type PointHistoryWhereInput = {
   userIdx?: Prisma.BigIntFilter<"PointHistory"> | bigint | number
   amount?: Prisma.IntFilter<"PointHistory"> | number
   reason?: Prisma.StringFilter<"PointHistory"> | string
+  memo?: Prisma.StringNullableFilter<"PointHistory"> | string | null
   createdAt?: Prisma.DateTimeFilter<"PointHistory"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
 }
@@ -232,6 +240,7 @@ export type PointHistoryOrderByWithRelationInput = {
   userIdx?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  memo?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
   _relevance?: Prisma.PointHistoryOrderByRelevanceInput
@@ -245,6 +254,7 @@ export type PointHistoryWhereUniqueInput = Prisma.AtLeast<{
   userIdx?: Prisma.BigIntFilter<"PointHistory"> | bigint | number
   amount?: Prisma.IntFilter<"PointHistory"> | number
   reason?: Prisma.StringFilter<"PointHistory"> | string
+  memo?: Prisma.StringNullableFilter<"PointHistory"> | string | null
   createdAt?: Prisma.DateTimeFilter<"PointHistory"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
 }, "id">
@@ -254,6 +264,7 @@ export type PointHistoryOrderByWithAggregationInput = {
   userIdx?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  memo?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.PointHistoryCountOrderByAggregateInput
   _avg?: Prisma.PointHistoryAvgOrderByAggregateInput
@@ -270,6 +281,7 @@ export type PointHistoryScalarWhereWithAggregatesInput = {
   userIdx?: Prisma.BigIntWithAggregatesFilter<"PointHistory"> | bigint | number
   amount?: Prisma.IntWithAggregatesFilter<"PointHistory"> | number
   reason?: Prisma.StringWithAggregatesFilter<"PointHistory"> | string
+  memo?: Prisma.StringNullableWithAggregatesFilter<"PointHistory"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"PointHistory"> | Date | string
 }
 
@@ -277,6 +289,7 @@ export type PointHistoryCreateInput = {
   id?: bigint | number
   amount: number
   reason: string
+  memo?: string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutPointHistoriesInput
 }
@@ -286,6 +299,7 @@ export type PointHistoryUncheckedCreateInput = {
   userIdx: bigint | number
   amount: number
   reason: string
+  memo?: string | null
   createdAt?: Date | string
 }
 
@@ -293,6 +307,7 @@ export type PointHistoryUpdateInput = {
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   amount?: Prisma.IntFieldUpdateOperationsInput | number
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  memo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutPointHistoriesNestedInput
 }
@@ -302,6 +317,7 @@ export type PointHistoryUncheckedUpdateInput = {
   userIdx?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   amount?: Prisma.IntFieldUpdateOperationsInput | number
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  memo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -310,6 +326,7 @@ export type PointHistoryCreateManyInput = {
   userIdx: bigint | number
   amount: number
   reason: string
+  memo?: string | null
   createdAt?: Date | string
 }
 
@@ -317,6 +334,7 @@ export type PointHistoryUpdateManyMutationInput = {
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   amount?: Prisma.IntFieldUpdateOperationsInput | number
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  memo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -325,6 +343,7 @@ export type PointHistoryUncheckedUpdateManyInput = {
   userIdx?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   amount?: Prisma.IntFieldUpdateOperationsInput | number
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  memo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -349,6 +368,7 @@ export type PointHistoryCountOrderByAggregateInput = {
   userIdx?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  memo?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -363,6 +383,7 @@ export type PointHistoryMaxOrderByAggregateInput = {
   userIdx?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  memo?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -371,6 +392,7 @@ export type PointHistoryMinOrderByAggregateInput = {
   userIdx?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  memo?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -426,6 +448,7 @@ export type PointHistoryCreateWithoutUserInput = {
   id?: bigint | number
   amount: number
   reason: string
+  memo?: string | null
   createdAt?: Date | string
 }
 
@@ -433,6 +456,7 @@ export type PointHistoryUncheckedCreateWithoutUserInput = {
   id?: bigint | number
   amount: number
   reason: string
+  memo?: string | null
   createdAt?: Date | string
 }
 
@@ -470,6 +494,7 @@ export type PointHistoryScalarWhereInput = {
   userIdx?: Prisma.BigIntFilter<"PointHistory"> | bigint | number
   amount?: Prisma.IntFilter<"PointHistory"> | number
   reason?: Prisma.StringFilter<"PointHistory"> | string
+  memo?: Prisma.StringNullableFilter<"PointHistory"> | string | null
   createdAt?: Prisma.DateTimeFilter<"PointHistory"> | Date | string
 }
 
@@ -477,6 +502,7 @@ export type PointHistoryCreateManyUserInput = {
   id?: bigint | number
   amount: number
   reason: string
+  memo?: string | null
   createdAt?: Date | string
 }
 
@@ -484,6 +510,7 @@ export type PointHistoryUpdateWithoutUserInput = {
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   amount?: Prisma.IntFieldUpdateOperationsInput | number
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  memo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -491,6 +518,7 @@ export type PointHistoryUncheckedUpdateWithoutUserInput = {
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   amount?: Prisma.IntFieldUpdateOperationsInput | number
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  memo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -498,6 +526,7 @@ export type PointHistoryUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   amount?: Prisma.IntFieldUpdateOperationsInput | number
   reason?: Prisma.StringFieldUpdateOperationsInput | string
+  memo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -508,6 +537,7 @@ export type PointHistorySelect<ExtArgs extends runtime.Types.Extensions.Internal
   userIdx?: boolean
   amount?: boolean
   reason?: boolean
+  memo?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["pointHistory"]>
@@ -519,10 +549,11 @@ export type PointHistorySelectScalar = {
   userIdx?: boolean
   amount?: boolean
   reason?: boolean
+  memo?: boolean
   createdAt?: boolean
 }
 
-export type PointHistoryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userIdx" | "amount" | "reason" | "createdAt", ExtArgs["result"]["pointHistory"]>
+export type PointHistoryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userIdx" | "amount" | "reason" | "memo" | "createdAt", ExtArgs["result"]["pointHistory"]>
 export type PointHistoryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
@@ -537,6 +568,7 @@ export type $PointHistoryPayload<ExtArgs extends runtime.Types.Extensions.Intern
     userIdx: bigint
     amount: number
     reason: string
+    memo: string | null
     createdAt: Date
   }, ExtArgs["result"]["pointHistory"]>
   composites: {}
@@ -912,6 +944,7 @@ export interface PointHistoryFieldRefs {
   readonly userIdx: Prisma.FieldRef<"PointHistory", 'BigInt'>
   readonly amount: Prisma.FieldRef<"PointHistory", 'Int'>
   readonly reason: Prisma.FieldRef<"PointHistory", 'String'>
+  readonly memo: Prisma.FieldRef<"PointHistory", 'String'>
   readonly createdAt: Prisma.FieldRef<"PointHistory", 'DateTime'>
 }
     

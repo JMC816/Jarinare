@@ -414,6 +414,7 @@ model PointHistory {
   userIdx   BigInt
   amount    Int
   reason    String   @db.VarChar(30)
+  memo      String?  @db.VarChar(255) // 어드민이 입력한 지급·차감 사유
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userIdx], references: [idx])

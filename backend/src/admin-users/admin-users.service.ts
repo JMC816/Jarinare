@@ -17,6 +17,8 @@ import type {
 
 const PAGE_SIZE = 20;
 const AUDIT_PAGE_SIZE = 10;
+// 포인트 잔액 컬럼(INT) 최댓값
+const MAX_POINT_BALANCE = 2_147_483_647;
 // 원문 조회 가능한 항목 — 한 번에 하나씩만 조회
 const VIEW_FULL_FIELDS = ["name", "email"] as const;
 type ViewFullField = (typeof VIEW_FULL_FIELDS)[number];
@@ -254,7 +256,7 @@ export class AdminUsersService {
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         orderBy: { createdAt: "desc" },
-        select: { id: true, amount: true, reason: true, createdAt: true },
+        select: { id: true, amount: true, reason: true, memo: true, createdAt: true },
       }),
     ]);
 
@@ -458,12 +460,19 @@ export class AdminUsersService {
           HttpStatus.BAD_REQUEST,
         );
       }
+      if (balance + dto.amount > MAX_POINT_BALANCE) {
+        throw new AppException(
+          ErrorCode.VALIDATION_ERROR,
+          `보유할 수 있는 최대 포인트를 넘습니다. (보유 ${balance}P, 지급 ${dto.amount}P)`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
       await tx.user.update({
         where: { idx: targetIdx },
         data: { point: { increment: dto.amount } },
       });
       await tx.pointHistory.create({
-        data: { userIdx: targetIdx, amount: dto.amount, reason: "ADMIN_ADJUST" },
+        data: { userIdx: targetIdx, amount: dto.amount, reason: "ADMIN_ADJUST", memo: dto.reason },
       });
       return { before: balance, after: balance + dto.amount };
     });

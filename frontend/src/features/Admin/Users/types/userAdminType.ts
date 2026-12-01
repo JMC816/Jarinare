@@ -108,6 +108,7 @@ export interface AdminUserPointItem {
   id: string;
   amount: number;
   reason: string;
+  memo: string | null; // 어드민이 입력한 지급·차감 사유
   createdAt: string;
 }
 

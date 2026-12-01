@@ -40,6 +40,9 @@ export interface AdminUserDetail {
   point: number;
 }
 
+// 원문 보기가 가능한 개인정보 항목
+export type AdminUserFullField = 'name' | 'email';
+
 export interface AdminUserSearchParams {
   field: UserSearchField;
   query: string;

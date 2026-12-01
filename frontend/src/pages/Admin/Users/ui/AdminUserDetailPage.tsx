@@ -27,7 +27,7 @@ const AdminUserDetailPage = () => {
           </button>
           <h1 className="text-xl font-bold text-gray-900">회원 상세</h1>
         </div>
-        <UserDetailCard idx={idx} />
+        <UserDetailCard key={idx} idx={idx} />
       </div>
     </AdminLayout>
   );

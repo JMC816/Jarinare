@@ -18,7 +18,8 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PersistQueryClientProvider
       client={queryClient}
-      persistOptions={{ persister }}
+      // buster 변경 시 기존 저장 캐시 폐기 — 이전 버전이 저장한 개인정보 원문 제거
+      persistOptions={{ persister, buster: 'v2' }}
     >
       <App />
       <Analytics />

@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { useAdminUserDetail } from '@/features/Admin/Users/hooks/useAdminUserDetail';
 import { useAdminUserActions } from '@/features/Admin/Users/hooks/useAdminUserActions';
+import { useViewFullField } from '@/features/Admin/Users/hooks/useViewFullField';
 import {
   SuspendModal,
   UnsuspendModal,
@@ -28,25 +29,40 @@ const STATUS_LABEL: Record<string, string> = {
   suspended: '정지',
 };
 
-const Row = ({ label, value }: { label: string; value: React.ReactNode }) => (
+const Row = ({
+  label,
+  value,
+  onViewFull,
+  isPending,
+}: {
+  label: string;
+  value: React.ReactNode;
+  onViewFull?: () => void;
+  isPending?: boolean;
+}) => (
   <div className="flex items-start gap-4 border-b border-gray-50 py-3 last:border-0">
     <span className="w-28 shrink-0 text-xs text-gray-400">{label}</span>
     <span className="break-all text-sm text-gray-800">{value ?? '-'}</span>
+    {onViewFull && (
+      <button
+        onClick={onViewFull}
+        disabled={isPending}
+        className="ml-auto shrink-0 text-xs text-blue hover:underline disabled:opacity-50"
+      >
+        원문 보기
+      </button>
+    )}
   </div>
 );
 
 const UserDetailCard = ({ idx }: Props) => {
-  const [full, setFull] = useState(false);
   const [modal, setModal] = useState<ModalType>(null);
-  const { data, isLoading, isError, refetch } = useAdminUserDetail(idx, full);
+  const { data, isLoading, isError } = useAdminUserDetail(idx);
+  const { fullValues, viewFull, isPending: isViewingFull, isError: isViewFullError } =
+    useViewFullField(idx);
   const { suspend, unsuspend, forceLogout, adjustPoints } = useAdminUserActions(idx);
 
   const closeModal = () => setModal(null);
-
-  const handleViewFull = () => {
-    setFull(true);
-    refetch();
-  };
 
   if (isLoading) {
     return (
@@ -70,19 +86,23 @@ const UserDetailCard = ({ idx }: Props) => {
       <div className="rounded-lg border border-gray-100 bg-white p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-gray-700">기본 정보</h2>
-          {!full ? (
-            <button onClick={handleViewFull} className="text-xs text-blue hover:underline">
-              원문 보기
-            </button>
-          ) : (
-            <span className="rounded-full bg-yellow-50 px-2 py-0.5 text-xs text-yellow-600">
-              원문 조회 중 (감사 로그에 기록됨)
-            </span>
-          )}
+          <span className={`text-xs ${isViewFullError ? 'text-red' : 'text-gray-400'}`}>
+            {isViewFullError ? '원문을 불러오지 못했어요.' : '원문 보기는 감사 로그에 기록돼요'}
+          </span>
         </div>
         <Row label="idx" value={<span className="font-mono">{data.idx}</span>} />
-        <Row label="이름" value={data.name} />
-        <Row label="이메일" value={data.email} />
+        <Row
+          label="이름"
+          value={fullValues.name ?? data.name}
+          onViewFull={fullValues.name === undefined ? () => viewFull('name') : undefined}
+          isPending={isViewingFull}
+        />
+        <Row
+          label="이메일"
+          value={fullValues.email ?? data.email}
+          onViewFull={fullValues.email === undefined ? () => viewFull('email') : undefined}
+          isPending={isViewingFull}
+        />
         <Row
           label="상태"
           value={

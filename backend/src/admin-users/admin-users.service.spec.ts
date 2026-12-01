@@ -129,3 +129,56 @@ describe("AdminUsersService.suspendUser — 종료일시 검증", () => {
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: "user.suspend" }));
   });
 });
+
+describe("AdminUsersService.getUser — 원문 보기", () => {
+  const NAME = "홍길동";
+  const EMAIL = "hong@example.com";
+  const MASKED = { name: "홍**", email: "ho**@example.com" };
+  const actor = { idx: 1, email: "a@a.com", role: "super_admin" } as any;
+
+  function make() {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          idx: 9n, name: NAME, email: EMAIL, status: "active", provider: "email",
+          suspendedUntil: null, suspendReason: null, membershipTierId: null,
+          createdAt: new Date("2026-12-01T00:00:00.000Z"), point: 100,
+        }),
+      },
+    };
+    const audit = { log: jest.fn() };
+    return { audit, service: new AdminUsersService(prisma as any, audit as any) };
+  }
+
+  it("기본 조회는 모두 마스킹하고 감사 로그를 남기지 않는다 (field 만 보내도 동일)", async () => {
+    const { audit, service } = make();
+    await expect(service.getUser(9n, actor, undefined, false)).resolves.toMatchObject(MASKED);
+    await expect(service.getUser(9n, actor, undefined, false, "name")).resolves.toMatchObject(MASKED);
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["name", { name: NAME, email: MASKED.email }],
+    ["email", { name: MASKED.name, email: EMAIL }],
+  ])("%s 을 요청하면 그 항목만 원문이고 같은 항목으로 1번 기록한다", async (field, expected) => {
+    const { audit, service } = make();
+    await expect(service.getUser(9n, actor, undefined, true, field)).resolves.toMatchObject(expected);
+    expect(audit.log).toHaveBeenCalledTimes(1);
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "user.view_full", targetId: "9", after: { field } }),
+    );
+  });
+
+  it.each([
+    ["없음", undefined],
+    ["허용되지 않은 값", "phone"],
+    ["여러 개(?field=name&field=email)", ["name", "email"] as unknown as string],
+  ])("원문 조회인데 field 가 %s 이면 400 이고 기록하지 않는다", async (_label, field) => {
+    const { audit, service } = make();
+    await expect(service.getUser(9n, actor, undefined, true, field)).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      status: 400,
+    });
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+});

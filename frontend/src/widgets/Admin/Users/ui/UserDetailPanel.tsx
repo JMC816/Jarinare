@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { useAdminUserDetail } from '@/features/Admin/Users/hooks/useAdminUserDetail';
 import { useAdminUserActions } from '@/features/Admin/Users/hooks/useAdminUserActions';
+import { useViewFullField } from '@/features/Admin/Users/hooks/useViewFullField';
 import {
   SuspendModal,
   UnsuspendModal,
@@ -58,10 +59,12 @@ const InfoRow = ({
   label,
   value,
   onViewFull,
+  isPending,
 }: {
   label: string;
   value: string;
   onViewFull?: () => void;
+  isPending?: boolean;
 }) => (
   <div className="flex items-center justify-between border-b border-gray-50 py-3 last:border-0">
     <span className="w-16 shrink-0 text-sm text-gray-400">{label}</span>
@@ -69,7 +72,8 @@ const InfoRow = ({
     {onViewFull && (
       <button
         onClick={onViewFull}
-        className="ml-3 shrink-0 rounded-xs bg-gray-100 px-4 py-1.5 text-tiny font-bold text-gray-500 hover:bg-gray-200"
+        disabled={isPending}
+        className="ml-3 shrink-0 rounded-xs bg-gray-100 px-4 py-1.5 text-tiny font-bold text-gray-500 hover:bg-gray-200 disabled:opacity-50"
       >
         원문 보기
       </button>
@@ -79,14 +83,9 @@ const InfoRow = ({
 
 const UserDetailPanel = ({ idx }: Props) => {
   const [modal, setModal] = useState<ModalType>(null);
-  const [fullFields, setFullFields] = useState<Set<string>>(new Set());
-  const [lastField, setLastField] = useState<string>();
-  const full = fullFields.size > 0;
-
-  // 기본(마스킹) 데이터와 원문 데이터를 분리 조회 — 원문 보기를 누른 필드만 원문 표시
-  const { data, isLoading, isError } = useAdminUserDetail(idx, false);
-  const { data: fullData } = useAdminUserDetail(idx, full, lastField);
-  const fullSource = full ? fullData : undefined;
+  const { data, isLoading, isError } = useAdminUserDetail(idx);
+  const { fullValues, viewFull, isPending: isViewingFull, isError: isViewFullError } =
+    useViewFullField(idx);
   const { suspend, unsuspend, forceLogout, adjustPoints, adjustPointsError } =
     useAdminUserActions(idx);
   // 통계 카드 — 각 이력 탭 1페이지 조회의 total 사용 (탭과 캐시 공유)
@@ -99,12 +98,6 @@ const UserDetailPanel = ({ idx }: Props) => {
   const closeModal = () => {
     setModal(null);
     adjustPoints.reset();
-  };
-
-  // 항목별로 원문 조회 — 조회 키에 항목이 들어가 항목마다 서버 조회·감사 로그 기록
-  const handleViewFull = (field: string) => {
-    setLastField(field);
-    setFullFields((prev) => new Set(prev).add(field));
   };
 
   if (isLoading) {
@@ -199,17 +192,21 @@ const UserDetailPanel = ({ idx }: Props) => {
         <div>
           <div className="flex items-center justify-between border-b border-gray-50 pb-3">
             <span className="text-base font-semibold text-gray-800">개인정보</span>
-            <span className="text-sm text-gray-400">원문 보기는 감사 로그에 기록돼요</span>
+            <span className={`text-sm ${isViewFullError ? 'text-red' : 'text-gray-400'}`}>
+              {isViewFullError ? '원문을 불러오지 못했어요.' : '원문 보기는 감사 로그에 기록돼요'}
+            </span>
           </div>
           <InfoRow
             label="이름"
-            value={fullFields.has('name') && fullSource ? fullSource.name : data.name}
-            onViewFull={fullFields.has('name') ? undefined : () => handleViewFull('name')}
+            value={fullValues.name ?? data.name}
+            onViewFull={fullValues.name === undefined ? () => viewFull('name') : undefined}
+            isPending={isViewingFull}
           />
           <InfoRow
             label="이메일"
-            value={fullFields.has('email') && fullSource ? fullSource.email : data.email}
-            onViewFull={fullFields.has('email') ? undefined : () => handleViewFull('email')}
+            value={fullValues.email ?? data.email}
+            onViewFull={fullValues.email === undefined ? () => viewFull('email') : undefined}
+            isPending={isViewingFull}
           />
           <InfoRow label="휴대폰" value="-" />
         </div>

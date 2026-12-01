@@ -35,7 +35,7 @@ export class AdminUsersController {
   }
 
   @Get(":idx")
-  @ApiOperation({ summary: "회원 상세 조회 (기본: 마스킹, ?full=1: 원문 + 감사로그)" })
+  @ApiOperation({ summary: "회원 상세 조회 (기본: 마스킹, ?full=1&field=name|email: 해당 항목만 원문 + 감사로그)" })
   @Permissions("user:read")
   getUser(
     @Param("idx") idx: string,

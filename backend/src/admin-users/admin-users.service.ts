@@ -15,7 +15,9 @@ import type {
 } from "./dto/admin-users.dto";
 
 const PAGE_SIZE = 20;
-const VIEW_FULL_FIELDS = ["name", "email", "phone"];
+// 원문 조회 가능한 항목 — 한 번에 하나씩만 조회
+const VIEW_FULL_FIELDS = ["name", "email"] as const;
+type ViewFullField = (typeof VIEW_FULL_FIELDS)[number];
 const SUSPEND_EXPIRE_JOB = "user-suspend-expire";
 
 function maskEmail(email: string): string {
@@ -29,13 +31,18 @@ function maskName(name: string): string {
   return name[0] + "*".repeat(name.length - 1);
 }
 
-function serializeUser(u: Record<string, unknown>, masked: boolean) {
+function isViewFullField(field: unknown): field is ViewFullField {
+  return VIEW_FULL_FIELDS.includes(field as ViewFullField);
+}
+
+/** 이름·이메일은 마스킹하고, fullField 로 지정한 항목만 원문으로 반환 */
+function serializeUser(u: Record<string, unknown>, fullField?: ViewFullField) {
   const email = u.email as string;
   const name = u.name as string;
   return {
     idx: (u.idx as bigint).toString(),
-    email: masked ? maskEmail(email) : email,
-    name: masked ? maskName(name) : name,
+    email: fullField === "email" ? email : maskEmail(email),
+    name: fullField === "name" ? name : maskName(name),
     status: u.status,
     provider: u.provider ?? null,
     suspendedUntil: u.suspendedUntil,
@@ -140,7 +147,7 @@ export class AdminUsersService {
     ]);
 
     return {
-      data: users.map((u) => serializeUser(u as unknown as Record<string, unknown>, true)),
+      data: users.map((u) => serializeUser(u as unknown as Record<string, unknown>)),
       total,
       page,
       totalPages: Math.ceil(total / PAGE_SIZE),
@@ -154,6 +161,19 @@ export class AdminUsersService {
     viewFull: boolean,
     field?: string,
   ) {
+    // 원문 조회는 항목 지정 필수 — 응답한 원문과 감사 로그 항목을 일치시킴
+    let fullField: ViewFullField | undefined;
+    if (viewFull) {
+      if (!isViewFullField(field)) {
+        throw new AppException(
+          ErrorCode.VALIDATION_ERROR,
+          "원문을 조회할 항목(name 또는 email)을 하나만 지정해야 합니다.",
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      fullField = field;
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { idx: targetIdx },
       select: {
@@ -171,19 +191,18 @@ export class AdminUsersService {
     });
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
 
-    if (viewFull) {
+    if (fullField) {
       this.audit.log({
         actorIdx: actor.idx,
         action: "user.view_full",
         targetType: "user",
         targetId: targetIdx.toString(),
-        // 원문 조회한 항목 (name | email | phone), 없으면 전체
-        after: VIEW_FULL_FIELDS.includes(field ?? "") ? { field } : undefined,
+        after: { field: fullField },
         ip,
       });
     }
 
-    return { ...serializeUser(user as unknown as Record<string, unknown>, !viewFull), point: user.point };
+    return { ...serializeUser(user as unknown as Record<string, unknown>, fullField), point: user.point };
   }
 
   async listPointHistories(targetIdx: bigint, query: AdminUserPointHistoryQueryDto) {

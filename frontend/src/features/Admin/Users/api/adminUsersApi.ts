@@ -11,6 +11,7 @@ import type {
   AdminUserReportItem,
   AdminUserReservationItem,
   AdminUserDetail,
+  AdminUserFullField,
   AdminUserListResponse,
   AdminUserSearchParams,
 } from '../types/userAdminType';
@@ -37,15 +38,20 @@ export async function fetchAdminUserList(
   return res.data;
 }
 
-export async function fetchAdminUser(
-  idx: string,
-  full = false,
-  field?: string,
-): Promise<AdminUserDetail> {
-  const res = await backendClient.get<AdminUserDetail>(`/api/admin/users/${idx}`, {
-    params: full ? { full: '1', ...(field ? { field } : {}) } : {},
-  });
+export async function fetchAdminUser(idx: string): Promise<AdminUserDetail> {
+  const res = await backendClient.get<AdminUserDetail>(`/api/admin/users/${idx}`);
   return res.data;
+}
+
+// 요청한 항목의 원문만 반환 — 호출할 때마다 감사 로그 기록
+export async function fetchAdminUserFullField(
+  idx: string,
+  field: AdminUserFullField,
+): Promise<string> {
+  const res = await backendClient.get<AdminUserDetail>(`/api/admin/users/${idx}`, {
+    params: { full: '1', field },
+  });
+  return res.data[field];
 }
 
 export async function suspendUser(idx: string, until: string, reason: string): Promise<void> {

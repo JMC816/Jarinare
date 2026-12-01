@@ -15,7 +15,7 @@ import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import { AdminUsersService } from "./admin-users.service";
 import {
   AdminUserListQueryDto,
-  AdminUserPointHistoryQueryDto,
+  AdminUserHistoryQueryDto,
   AdjustPointDto,
   SuspendUserDto,
   UpdateMembershipDto,
@@ -50,8 +50,22 @@ export class AdminUsersController {
   @Get(":idx/points")
   @ApiOperation({ summary: "회원 포인트 적립·차감 이력 조회" })
   @Permissions("user:read")
-  listPointHistories(@Param("idx") idx: string, @Query() query: AdminUserPointHistoryQueryDto) {
+  listPointHistories(@Param("idx") idx: string, @Query() query: AdminUserHistoryQueryDto) {
     return this.adminUsers.listPointHistories(BigInt(idx), query);
+  }
+
+  @Get(":idx/boards")
+  @ApiOperation({ summary: "회원이 작성한 게시글 목록 조회" })
+  @Permissions("user:read")
+  listBoards(@Param("idx") idx: string, @Query() query: AdminUserHistoryQueryDto) {
+    return this.adminUsers.listBoards(BigInt(idx), query);
+  }
+
+  @Get(":idx/audit-logs")
+  @ApiOperation({ summary: "회원 대상 어드민 작업 이력 조회 (관리자 IP 제외)" })
+  @Permissions("user:read")
+  listAuditLogs(@Param("idx") idx: string, @Query() query: AdminUserHistoryQueryDto) {
+    return this.adminUsers.listAuditLogs(BigInt(idx), query);
   }
 
   @Post(":idx/suspend")

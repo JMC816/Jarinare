@@ -61,7 +61,6 @@ export interface AdminAuditLogItem {
   targetType: string;
   targetId: string;
   reason: string | null;
-  ip: string | null;
   createdAt: string;
 }
 

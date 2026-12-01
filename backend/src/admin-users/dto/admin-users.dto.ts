@@ -81,7 +81,7 @@ export class UpdateMembershipDto {
   membershipTierId!: number | null;
 }
 
-export class AdminUserPointHistoryQueryDto {
+export class AdminUserHistoryQueryDto {
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()
   @Type(() => Number)

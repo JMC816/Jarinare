@@ -77,11 +77,11 @@ export async function adjustUserPoints(idx: string, amount: number, reason: stri
 export async function fetchUserAuditLogs(
   idx: string,
   page: number,
-  limit: number,
 ): Promise<AdminAuditLogListResponse> {
-  const res = await backendClient.get<AdminAuditLogListResponse>('/api/admin/audit-logs', {
-    params: { targetType: 'user', targetId: idx, page, limit },
-  });
+  const res = await backendClient.get<AdminAuditLogListResponse>(
+    `/api/admin/users/${idx}/audit-logs`,
+    { params: { page } },
+  );
   return res.data;
 }
 
@@ -101,8 +101,8 @@ export async function fetchUserBoards(
   page: number,
 ): Promise<AdminPagedResponse<AdminUserBoardItem>> {
   const res = await backendClient.get<AdminPagedResponse<AdminUserBoardItem>>(
-    '/api/admin/boards',
-    { params: { authorIdx: idx, page } },
+    `/api/admin/users/${idx}/boards`,
+    { params: { page } },
   );
   return res.data;
 }

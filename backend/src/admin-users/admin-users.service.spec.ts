@@ -4,7 +4,11 @@ import { validate } from "class-validator";
 import { AdminUsersService } from "./admin-users.service";
 import { SYSTEM_ACTOR_IDX } from "../audit/audit.service";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
-import { AdminUserListQueryDto } from "./dto/admin-users.dto";
+import { AuditController } from "../audit/audit.controller";
+import { AdminBoardController } from "../admin-board/admin-board.controller";
+import { PERMISSIONS_KEY } from "../auth/decorators/permissions.decorator";
+import { AdminUsersController } from "./admin-users.controller";
+import { AdminUserHistoryQueryDto, AdminUserListQueryDto } from "./dto/admin-users.dto";
 
 function setup() {
   const prisma = {
@@ -390,4 +394,89 @@ describe("AdminUsersService — 정지·해제·강제 로그아웃 조건", () 
       expect(prisma.user.update).toHaveBeenCalledTimes(1);
     });
   });
+});
+
+describe("AdminUsersService — 회원별 게시글·어드민 작업 조회", () => {
+  function make(user: object | null = { idx: 9n }) {
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue(user) },
+      board: { count: jest.fn().mockResolvedValue(21), findMany: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+    };
+    const audit = { log: jest.fn(), list: jest.fn() };
+    const service = new AdminUsersService(prisma as any, audit as any, {} as any);
+    return { prisma, audit, service };
+  }
+
+  it("게시글은 해당 회원이 쓴 글만 조회하고 화면에 필요한 값만 반환한다", async () => {
+    const { prisma, service } = make();
+    const createdAt = new Date();
+    prisma.board.findMany.mockResolvedValueOnce([
+      { id: 5n, type: "free", title: "제목", isHidden: true, isPinned: false, createdAt },
+    ]);
+
+    await expect(service.listBoards(9n, { page: 2 })).resolves.toEqual({
+      data: [{ id: "5", type: "free", title: "제목", isHidden: true, isPinned: false, createdAt }],
+      total: 21,
+      page: 2,
+      totalPages: 2,
+    });
+    expect(prisma.board.count).toHaveBeenCalledWith({ where: { authorIdx: 9n } });
+    expect(prisma.board.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { authorIdx: 9n },
+        skip: 20,
+        take: 20,
+        select: { id: true, type: true, title: true, isHidden: true, isPinned: true, createdAt: true },
+      }),
+    );
+  });
+
+  it("어드민 작업은 해당 회원 대상 기록만 조회하고 관리자 IP 는 반환하지 않는다", async () => {
+    const { audit, service } = make();
+    const item = {
+      id: "1", actorIdx: 1, actorName: "관리자", action: "user.suspend", targetType: "user",
+      targetId: "9", reason: "스팸", createdAt: new Date(), after: { status: "suspended" },
+    };
+    audit.list.mockResolvedValueOnce({ items: [{ ...item, ip: "10.0.0.1" }], total: 1, page: 1, totalPages: 1 });
+
+    const result = await service.listAuditLogs(9n, {});
+
+    expect(result).toEqual({ items: [item], total: 1, page: 1, totalPages: 1 });
+    expect(result.items[0]).not.toHaveProperty("ip");
+    expect(audit.list).toHaveBeenCalledWith({ targetType: "user", targetId: "9", page: 1, limit: 10 });
+  });
+
+  it.each(["listBoards", "listAuditLogs"] as const)("%s — 없는 회원이면 404, 이력을 조회하지 않는다", async (method) => {
+    const { prisma, audit, service } = make(null);
+    await expect(service[method](9n, {})).rejects.toMatchObject({ code: "USER_NOT_FOUND", status: 404 });
+    expect(prisma.board.findMany).not.toHaveBeenCalled();
+    expect(audit.list).not.toHaveBeenCalled();
+  });
+});
+
+describe("회원별 이력 API — 권한·파라미터", () => {
+  const permissionsOf = (handler: object) => Reflect.getMetadata(PERMISSIONS_KEY, handler);
+
+  it("회원별 게시글·어드민 작업은 user:read 로 조회한다", () => {
+    expect(permissionsOf(AdminUsersController.prototype.listBoards)).toEqual(["user:read"]);
+    expect(permissionsOf(AdminUsersController.prototype.listAuditLogs)).toEqual(["user:read"]);
+  });
+
+  it("전체 조회 API 의 권한은 그대로 유지한다", () => {
+    expect(permissionsOf(AdminBoardController.prototype.listBoards)).toEqual(["board:manage"]);
+    expect(permissionsOf(AuditController.prototype.list)).toEqual(["admin:manage"]);
+    expect(permissionsOf(AuditController.prototype.get)).toEqual(["admin:manage"]);
+  });
+
+  it.each(["authorIdx", "targetId", "targetType", "actor", "limit"])(
+    "다른 회원의 이력을 조회하거나 건수를 바꾸는 파라미터(%s)는 거부한다",
+    async (key) => {
+      const errors = await validate(plainToInstance(AdminUserHistoryQueryDto, { page: "1", [key]: "3" }), {
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      });
+      expect(errors.map((e) => e.property)).toEqual([key]);
+    },
+  );
 });

@@ -189,11 +189,10 @@ const BOARD_TYPE_LABEL: Record<string, string> = {
 };
 
 const PostTable = ({ idx }: { idx: string }) => {
-  const { items, isLoading, isError, canRead, hasNextPage, fetchNextPage, isFetchingNextPage } =
+  const { items, isLoading, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useUserBoards(idx);
 
   const body = (() => {
-    if (!canRead) return <StatusRow cols={4} text="게시글 조회 권한이 없어요." />;
     if (isLoading) return <StatusRow cols={4} text="불러오는 중..." />;
     if (isError) return <StatusRow cols={4} text="데이터를 불러오지 못했어요." className="text-red" />;
     if (items.length === 0) return <EmptyRow cols={4} />;
@@ -359,10 +358,9 @@ const toTimelineEntry = (log: AdminAuditLogItem) => {
 };
 
 const AdminActionTab = ({ idx }: { idx: string }) => {
-  const { items, isLoading, isError, canRead, hasNextPage, fetchNextPage, isFetchingNextPage } =
+  const { items, isLoading, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useUserAuditLogs(idx);
 
-  if (!canRead) return <p className="py-8 text-center text-tiny text-gray-400">감사 로그 조회 권한이 없어요.</p>;
   if (isLoading) return <p className="py-8 text-center text-tiny text-gray-400">불러오는 중...</p>;
   if (isError) return <p className="py-8 text-center text-tiny text-red">데이터를 불러오지 못했어요.</p>;
   if (items.length === 0) return <p className="py-8 text-center text-tiny text-gray-400">이력이 없어요.</p>;

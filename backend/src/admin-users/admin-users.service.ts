@@ -9,13 +9,14 @@ import { releaseExpiredSuspension } from "../auth/helpers/check-suspension";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import type {
   AdminUserListQueryDto,
-  AdminUserPointHistoryQueryDto,
+  AdminUserHistoryQueryDto,
   AdjustPointDto,
   SuspendUserDto,
   UpdateMembershipDto,
 } from "./dto/admin-users.dto";
 
 const PAGE_SIZE = 20;
+const AUDIT_PAGE_SIZE = 10;
 // 원문 조회 가능한 항목 — 한 번에 하나씩만 조회
 const VIEW_FULL_FIELDS = ["name", "email"] as const;
 type ViewFullField = (typeof VIEW_FULL_FIELDS)[number];
@@ -239,7 +240,7 @@ export class AdminUsersService {
     return { ...serializeUser(user as unknown as Record<string, unknown>, fullField), point: user.point };
   }
 
-  async listPointHistories(targetIdx: bigint, query: AdminUserPointHistoryQueryDto) {
+  async listPointHistories(targetIdx: bigint, query: AdminUserHistoryQueryDto) {
     const user = await this.prisma.user.findUnique({ where: { idx: targetIdx }, select: { idx: true } });
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
 
@@ -262,6 +263,60 @@ export class AdminUsersService {
       total,
       page,
       totalPages: Math.ceil(total / PAGE_SIZE),
+    };
+  }
+
+  /** 해당 회원이 작성한 게시글만 조회 (user:read 로 조회하므로 본문 등은 제외) */
+  async listBoards(targetIdx: bigint, query: AdminUserHistoryQueryDto) {
+    const user = await this.prisma.user.findUnique({ where: { idx: targetIdx }, select: { idx: true } });
+    if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+
+    const page = query.page ?? 1;
+    const where = { authorIdx: targetIdx };
+
+    const [total, boards] = await this.prisma.$transaction([
+      this.prisma.board.count({ where }),
+      this.prisma.board.findMany({
+        where,
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+        orderBy: { createdAt: "desc" },
+        select: { id: true, type: true, title: true, isHidden: true, isPinned: true, createdAt: true },
+      }),
+    ]);
+
+    return {
+      data: boards.map((b) => ({ ...b, id: b.id.toString() })),
+      total,
+      page,
+      totalPages: Math.ceil(total / PAGE_SIZE),
+    };
+  }
+
+  /** 해당 회원을 대상으로 한 어드민 작업만 조회 (user:read 로 조회하므로 관리자 IP 는 제외) */
+  async listAuditLogs(targetIdx: bigint, query: AdminUserHistoryQueryDto) {
+    const user = await this.prisma.user.findUnique({ where: { idx: targetIdx }, select: { idx: true } });
+    if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+
+    const result = await this.audit.list({
+      targetType: "user",
+      targetId: targetIdx.toString(),
+      page: query.page ?? 1,
+      limit: AUDIT_PAGE_SIZE,
+    });
+    return {
+      ...result,
+      items: result.items.map((log) => ({
+        id: log.id,
+        actorIdx: log.actorIdx,
+        actorName: log.actorName,
+        action: log.action,
+        targetType: log.targetType,
+        targetId: log.targetId,
+        reason: log.reason,
+        createdAt: log.createdAt,
+        after: log.after,
+      })),
     };
   }
 

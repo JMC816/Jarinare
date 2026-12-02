@@ -162,3 +162,8 @@ export type MembershipTier = Prisma.MembershipTierModel
  * 
  */
 export type SchedulerJobSetting = Prisma.SchedulerJobSettingModel
+/**
+ * Model AdminMenu
+ * 
+ */
+export type AdminMenu = Prisma.AdminMenuModel

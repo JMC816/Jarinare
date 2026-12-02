@@ -1,0 +1,163 @@
+import { ForbiddenException, HttpStatus, Injectable } from "@nestjs/common";
+import { AppException } from "../common/errors/app.exception";
+import { ErrorCode } from "../common/errors/error-code";
+import { AuditService } from "../audit/audit.service";
+import { PrismaService } from "../prisma/prisma.service";
+import type { AuthUser } from "../auth/interfaces/auth-user.interface";
+import type { UpdateMenuDto } from "./dto/admin-menus.dto";
+
+export type AccessLevel = "none" | "read" | "manage";
+
+export interface MenuTreeItem {
+  id: number;
+  code: string;
+  name: string;
+  path: string;
+  icon: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  readPermission: string | null;
+  managePermission: string | null;
+  access: AccessLevel;
+  children: MenuTreeItem[];
+}
+
+@Injectable()
+export class AdminMenusService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  private computeAccess(
+    readPermission: string | null,
+    managePermission: string | null,
+    permissions: string[],
+  ): AccessLevel {
+    if (managePermission && permissions.includes(managePermission)) return "manage";
+    if (readPermission && permissions.includes(readPermission)) return "read";
+    return "none";
+  }
+
+  private buildTree(
+    rows: Array<{
+      id: number; code: string; name: string; path: string;
+      icon: string | null; sortOrder: number; isActive: boolean;
+      parentId: number | null; readPermission: string | null; managePermission: string | null;
+    }>,
+    permissions: string[],
+    onlyVisible = false,
+  ): MenuTreeItem[] {
+    const map = new Map<number, MenuTreeItem>();
+    const roots: MenuTreeItem[] = [];
+
+    for (const row of rows) {
+      map.set(row.id, {
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        path: row.path,
+        icon: row.icon,
+        sortOrder: row.sortOrder,
+        isActive: row.isActive,
+        readPermission: row.readPermission,
+        managePermission: row.managePermission,
+        access: this.computeAccess(row.readPermission, row.managePermission, permissions),
+        children: [],
+      });
+    }
+
+    for (const row of rows) {
+      const item = map.get(row.id)!;
+      if (row.parentId != null && map.has(row.parentId)) {
+        map.get(row.parentId)!.children.push(item);
+      } else {
+        roots.push(item);
+      }
+    }
+
+    if (!onlyVisible) return roots;
+
+    const filter = (items: MenuTreeItem[]): MenuTreeItem[] =>
+      items
+        .map((item) => ({ ...item, children: filter(item.children) }))
+        .filter((item) => item.access !== "none" || item.children.length > 0);
+
+    return filter(roots);
+  }
+
+  private async resolvePermissions(roleCode: string): Promise<string[]> {
+    const role = await this.prisma.adminRole.findUnique({ where: { code: roleCode } });
+    if (!role) return [];
+    return Array.isArray(role.permissions)
+      ? (role.permissions as string[])
+      : (JSON.parse(role.permissions as string) as string[]);
+  }
+
+  async getMyMenus(user: AuthUser): Promise<MenuTreeItem[]> {
+    if (!user.adminRoleCode) {
+      throw new ForbiddenException("어드민 권한이 없습니다.");
+    }
+    const permissions = await this.resolvePermissions(user.adminRoleCode);
+    const rows = await this.prisma.adminMenu.findMany({
+      where: { isActive: true },
+      orderBy: [{ parentId: "asc" }, { sortOrder: "asc" }],
+    });
+    return this.buildTree(rows, permissions, true);
+  }
+
+  async getMenusForRole(roleId: bigint): Promise<MenuTreeItem[]> {
+    const role = await this.prisma.adminRole.findUnique({ where: { id: roleId } });
+    const permissions = role
+      ? Array.isArray(role.permissions)
+        ? (role.permissions as string[])
+        : (JSON.parse(role.permissions as string) as string[])
+      : [];
+    const rows = await this.prisma.adminMenu.findMany({
+      orderBy: [{ parentId: "asc" }, { sortOrder: "asc" }],
+    });
+    return this.buildTree(rows, permissions, false);
+  }
+
+  async getAllMenus(): Promise<MenuTreeItem[]> {
+    const rows = await this.prisma.adminMenu.findMany({
+      orderBy: [{ parentId: "asc" }, { sortOrder: "asc" }],
+    });
+    return this.buildTree(rows, [], false);
+  }
+
+  async updateMenu(
+    id: number,
+    dto: UpdateMenuDto,
+    actor: AuthUser,
+    ip: string | undefined,
+  ) {
+    const menu = await this.prisma.adminMenu.findUnique({ where: { id } });
+    if (!menu) {
+      throw new AppException(ErrorCode.NOT_FOUND, "메뉴를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+    }
+
+    const before = { name: menu.name, icon: menu.icon, sortOrder: menu.sortOrder, isActive: menu.isActive };
+    const updated = await this.prisma.adminMenu.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined && { name: dto.name }),
+        ...(dto.icon !== undefined && { icon: dto.icon }),
+        ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
+        ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+      },
+    });
+
+    this.audit.log({
+      actorIdx: actor.idx,
+      action: "admin_menu.update",
+      targetType: "admin_menu",
+      targetId: id.toString(),
+      before,
+      after: { name: updated.name, icon: updated.icon, sortOrder: updated.sortOrder, isActive: updated.isActive },
+      ip,
+    });
+
+    return updated;
+  }
+}

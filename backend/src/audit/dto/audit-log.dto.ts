@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsInt, IsOptional, IsString, Max, Min } from "class-validator";
+import { IsInt, IsISO8601, IsOptional, IsString, Max, Min } from "class-validator";
 
 export class AuditLogQueryDto {
   @ApiPropertyOptional({ description: "어드민 idx 필터" })
@@ -23,6 +23,16 @@ export class AuditLogQueryDto {
   @IsOptional()
   @IsString()
   action?: string;
+
+  @ApiPropertyOptional({ description: "조회 시작일 (ISO8601, 포함)" })
+  @IsOptional()
+  @IsISO8601()
+  from?: string;
+
+  @ApiPropertyOptional({ description: "조회 종료일 (ISO8601, 포함)" })
+  @IsOptional()
+  @IsISO8601()
+  to?: string;
 
   @ApiPropertyOptional({ description: "페이지 (1부터)", default: 1 })
   @IsOptional()

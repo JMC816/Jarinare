@@ -6,7 +6,9 @@ export type Permission =
   | "admin:manage"
   | "report:read"
   | "report:resolve"
+  | "membership:read"
   | "membership:manage"
+  | "discount:read"
   | "discount:manage"
   | "board:manage"
   | "reservation:read"
@@ -23,7 +25,9 @@ export const PERMISSIONS: Permission[] = [
   "admin:manage",
   "report:read",
   "report:resolve",
+  "membership:read",
   "membership:manage",
+  "discount:read",
   "discount:manage",
   "board:manage",
   "reservation:read",

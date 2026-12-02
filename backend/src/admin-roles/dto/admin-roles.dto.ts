@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsArray, IsIn, IsInt, IsOptional, IsString, MinLength } from "class-validator";
+import { IsArray, IsEmail, IsIn, IsInt, IsOptional, IsString, MinLength } from "class-validator";
 import { Type } from "class-transformer";
 import { PERMISSIONS } from "../../auth/permission.types";
 
@@ -41,6 +41,22 @@ export class AssignAdminDto {
   userIdx!: number;
 
   @ApiProperty({ example: 1, description: "부여할 adminRole id" })
+  @Type(() => Number)
+  @IsInt()
+  roleId!: number;
+}
+
+export class CreateAdminAccountDto {
+  @ApiProperty({ example: "admin@example.com" })
+  @IsEmail()
+  email!: string;
+
+  @ApiProperty({ example: "홍길동" })
+  @IsString()
+  @MinLength(1)
+  name!: string;
+
+  @ApiProperty({ example: 2, description: "부여할 adminRole id" })
   @Type(() => Number)
   @IsInt()
   roleId!: number;

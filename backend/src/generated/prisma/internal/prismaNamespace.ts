@@ -412,7 +412,8 @@ export const ModelName = {
   AdminRole: 'AdminRole',
   Report: 'Report',
   MembershipTier: 'MembershipTier',
-  SchedulerJobSetting: 'SchedulerJobSetting'
+  SchedulerJobSetting: 'SchedulerJobSetting',
+  AdminMenu: 'AdminMenu'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -428,7 +429,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "board" | "comment" | "boardRead" | "boardLike" | "boardBookmark" | "boardShare" | "notification" | "station" | "stationTime" | "syncLock" | "schedulerRunLog" | "adminAuditLog" | "carLayout" | "seatSlot" | "trainTrip" | "cardDiscount" | "seasonEvent" | "seatHold" | "reservation" | "seatChangeRequest" | "pointHistory" | "orderHistory" | "travelStat" | "travelStatBucket" | "adminRole" | "report" | "membershipTier" | "schedulerJobSetting"
+    modelProps: "user" | "board" | "comment" | "boardRead" | "boardLike" | "boardBookmark" | "boardShare" | "notification" | "station" | "stationTime" | "syncLock" | "schedulerRunLog" | "adminAuditLog" | "carLayout" | "seatSlot" | "trainTrip" | "cardDiscount" | "seasonEvent" | "seatHold" | "reservation" | "seatChangeRequest" | "pointHistory" | "orderHistory" | "travelStat" | "travelStatBucket" | "adminRole" | "report" | "membershipTier" | "schedulerJobSetting" | "adminMenu"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2346,6 +2347,72 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    AdminMenu: {
+      payload: Prisma.$AdminMenuPayload<ExtArgs>
+      fields: Prisma.AdminMenuFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AdminMenuFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminMenuPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AdminMenuFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminMenuPayload>
+        }
+        findFirst: {
+          args: Prisma.AdminMenuFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminMenuPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AdminMenuFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminMenuPayload>
+        }
+        findMany: {
+          args: Prisma.AdminMenuFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminMenuPayload>[]
+        }
+        create: {
+          args: Prisma.AdminMenuCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminMenuPayload>
+        }
+        createMany: {
+          args: Prisma.AdminMenuCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.AdminMenuDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminMenuPayload>
+        }
+        update: {
+          args: Prisma.AdminMenuUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminMenuPayload>
+        }
+        deleteMany: {
+          args: Prisma.AdminMenuDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AdminMenuUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.AdminMenuUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminMenuPayload>
+        }
+        aggregate: {
+          args: Prisma.AdminMenuAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAdminMenu>
+        }
+        groupBy: {
+          args: Prisma.AdminMenuGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AdminMenuGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AdminMenuCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AdminMenuCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2809,6 +2876,24 @@ export const SchedulerJobSettingScalarFieldEnum = {
 export type SchedulerJobSettingScalarFieldEnum = (typeof SchedulerJobSettingScalarFieldEnum)[keyof typeof SchedulerJobSettingScalarFieldEnum]
 
 
+export const AdminMenuScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  name: 'name',
+  path: 'path',
+  icon: 'icon',
+  parentId: 'parentId',
+  sortOrder: 'sortOrder',
+  isActive: 'isActive',
+  readPermission: 'readPermission',
+  managePermission: 'managePermission',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AdminMenuScalarFieldEnum = (typeof AdminMenuScalarFieldEnum)[keyof typeof AdminMenuScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -3086,6 +3171,18 @@ export const SchedulerJobSettingOrderByRelevanceFieldEnum = {
 export type SchedulerJobSettingOrderByRelevanceFieldEnum = (typeof SchedulerJobSettingOrderByRelevanceFieldEnum)[keyof typeof SchedulerJobSettingOrderByRelevanceFieldEnum]
 
 
+export const AdminMenuOrderByRelevanceFieldEnum = {
+  code: 'code',
+  name: 'name',
+  path: 'path',
+  icon: 'icon',
+  readPermission: 'readPermission',
+  managePermission: 'managePermission'
+} as const
+
+export type AdminMenuOrderByRelevanceFieldEnum = (typeof AdminMenuOrderByRelevanceFieldEnum)[keyof typeof AdminMenuOrderByRelevanceFieldEnum]
+
+
 
 /**
  * Field references
@@ -3293,6 +3390,7 @@ export type GlobalOmitConfig = {
   report?: Prisma.ReportOmit
   membershipTier?: Prisma.MembershipTierOmit
   schedulerJobSetting?: Prisma.SchedulerJobSettingOmit
+  adminMenu?: Prisma.AdminMenuOmit
 }
 
 /* Types for Logging */

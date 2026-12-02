@@ -2,13 +2,15 @@
  * @role: widgets — 어드민 공통 레이아웃 (헤더 + 사이드바)
  * @rule: 레이아웃 구조만 담당, 도메인 비즈니스 로직 포함 금지
  */
+import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router-dom';
 import tapIcon from '@/assets/logo/tap.png';
 import { useCurrentUser } from '@/features/Auth/hooks/useCurrentUser';
 import { useAdminLogout } from '@/features/Admin/Login/hooks/useAdminLogout';
 import { useProfileDropdown } from '@/features/Admin/Login/hooks/useProfileDropdown';
+import { getMyMenusApi, type MenuTreeItem } from '@/features/Admin/Roles/api/adminMenusApi';
 
-/* 메뉴별 아이콘 (path 기준, stroke = currentColor) */
+/* path → SVG 내부 엘리먼트 맵 */
 const NAV_ICONS: Record<string, React.ReactNode> = {
   '/admin/dashboard': (
     <>
@@ -83,19 +85,42 @@ const NAV_ICONS: Record<string, React.ReactNode> = {
   ),
 };
 
-const NAV_ITEMS: { label: string; path: string; permission: string }[] = [
-  { label: '대시보드',    path: '/admin/dashboard',     permission: 'dashboard:read' },
-  { label: '회원',        path: '/admin/users',          permission: 'user:read' },
-  { label: '신고',        path: '/admin/reports',        permission: 'report:read' },
-  { label: '예매·좌석',   path: '/admin/reservations',   permission: 'reservation:read' },
-  { label: '게시판',      path: '/admin/board',          permission: 'board:manage' },
-  { label: '멤버십',      path: '/admin/membership',     permission: 'membership:manage' },
-  { label: '카드 할인',   path: '/admin/card-discount',  permission: 'discount:manage' },
-  { label: '알림 발송',   path: '/admin/notifications',  permission: 'notification:send' },
-  { label: '스케줄러',    path: '/admin/scheduler',      permission: 'scheduler:read' },
-  { label: '감사 로그',   path: '/admin/audit',          permission: 'admin:manage' },
-  { label: '역할·어드민', path: '/admin/roles',           permission: 'admin:manage' },
-];
+function renderNavItem(item: MenuTreeItem, pathname: string): React.ReactNode {
+  if (item.access === 'none') return null;
+
+  const active = pathname === item.path || pathname.startsWith(item.path + '/');
+
+  return (
+    <div key={item.id}>
+      <Link
+        to={item.path}
+        className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors ${
+          active ? 'bg-lightBlue text-blue' : 'text-gray-500 hover:bg-gray-100'
+        }`}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`shrink-0 ${active ? 'text-blue' : 'text-gray-400'}`}
+        >
+          {NAV_ICONS[item.path] ?? <circle cx="12" cy="12" r="4" />}
+        </svg>
+        <span className="text-sm font-semibold">{item.name}</span>
+      </Link>
+      {item.children.length > 0 && (
+        <div className="ml-6 mt-0.5 flex flex-col gap-0.5">
+          {item.children.map((child) => renderNavItem(child, pathname))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const { pathname } = useLocation();
@@ -103,9 +128,11 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const { logout } = useAdminLogout();
   const { profileOpen, toggle, close } = useProfileDropdown();
 
-  const visibleNavItems = NAV_ITEMS.filter(
-    (item) => (user?.permissions ?? []).includes(item.permission),
-  );
+  const { data: menus = [] } = useQuery({
+    queryKey: ['admin-menus-me'],
+    queryFn: getMyMenusApi,
+    staleTime: 1000 * 60 * 5,
+  });
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-gray-50">
@@ -167,33 +194,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         {/* 사이드바 */}
         <aside className="flex h-full w-[220px] shrink-0 flex-col overflow-y-auto border-r border-gray-200/50 bg-white/60 px-3 py-6 backdrop-blur-xl">
           <nav className="flex flex-col gap-1">
-            {visibleNavItems.map(({ label, path }) => {
-              const active = pathname === path;
-              return (
-                <Link
-                  key={path}
-                  to={path}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors ${
-                    active ? 'bg-lightBlue text-blue' : 'text-gray-500 hover:bg-gray-100'
-                  }`}
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className={`shrink-0 ${active ? 'text-blue' : 'text-gray-400'}`}
-                  >
-                    {NAV_ICONS[path]}
-                  </svg>
-                  <span className="text-sm font-semibold">{label}</span>
-                </Link>
-              );
-            })}
+            {menus.map((item) => renderNavItem(item, pathname))}
           </nav>
         </aside>
 

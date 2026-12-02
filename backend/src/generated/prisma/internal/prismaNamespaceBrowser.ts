@@ -79,7 +79,8 @@ export const ModelName = {
   AdminRole: 'AdminRole',
   Report: 'Report',
   MembershipTier: 'MembershipTier',
-  SchedulerJobSetting: 'SchedulerJobSetting'
+  SchedulerJobSetting: 'SchedulerJobSetting',
+  AdminMenu: 'AdminMenu'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -522,6 +523,24 @@ export const SchedulerJobSettingScalarFieldEnum = {
 export type SchedulerJobSettingScalarFieldEnum = (typeof SchedulerJobSettingScalarFieldEnum)[keyof typeof SchedulerJobSettingScalarFieldEnum]
 
 
+export const AdminMenuScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  name: 'name',
+  path: 'path',
+  icon: 'icon',
+  parentId: 'parentId',
+  sortOrder: 'sortOrder',
+  isActive: 'isActive',
+  readPermission: 'readPermission',
+  managePermission: 'managePermission',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AdminMenuScalarFieldEnum = (typeof AdminMenuScalarFieldEnum)[keyof typeof AdminMenuScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -797,4 +816,16 @@ export const SchedulerJobSettingOrderByRelevanceFieldEnum = {
 } as const
 
 export type SchedulerJobSettingOrderByRelevanceFieldEnum = (typeof SchedulerJobSettingOrderByRelevanceFieldEnum)[keyof typeof SchedulerJobSettingOrderByRelevanceFieldEnum]
+
+
+export const AdminMenuOrderByRelevanceFieldEnum = {
+  code: 'code',
+  name: 'name',
+  path: 'path',
+  icon: 'icon',
+  readPermission: 'readPermission',
+  managePermission: 'managePermission'
+} as const
+
+export type AdminMenuOrderByRelevanceFieldEnum = (typeof AdminMenuOrderByRelevanceFieldEnum)[keyof typeof AdminMenuOrderByRelevanceFieldEnum]
 

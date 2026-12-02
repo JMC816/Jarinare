@@ -89,6 +89,12 @@ export class AuditService {
       ...(query.targetType ? { targetType: query.targetType } : {}),
       ...(query.targetId ? { targetId: query.targetId } : {}),
       ...(query.action ? { action: query.action } : {}),
+      ...((query.from || query.to) ? {
+        createdAt: {
+          ...(query.from ? { gte: new Date(query.from) } : {}),
+          ...(query.to   ? { lte: new Date(query.to)   } : {}),
+        },
+      } : {}),
     };
 
     const [rows, total] = await Promise.all([

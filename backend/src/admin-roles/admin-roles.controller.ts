@@ -16,6 +16,7 @@ import { parseUserIdxParam } from "../common/helpers/parse-user-idx";
 import { AdminRolesService } from "./admin-roles.service";
 import {
   AssignAdminDto,
+  CreateAdminAccountDto,
   CreateRoleDto,
   UpdateAdminRoleDto,
   UpdateRoleDto,
@@ -68,6 +69,13 @@ export class AdminRolesController {
   @Permissions("admin:manage")
   listAdmins() {
     return this.adminRoles.listAdmins();
+  }
+
+  @Post("admins/create")
+  @ApiOperation({ summary: "관리자 계정 직접 생성" })
+  @Permissions("admin:manage")
+  createAdminAccount(@Body() dto: CreateAdminAccountDto, @Req() req: Request & { user: AuthUser }) {
+    return this.adminRoles.createAdminAccount(dto, req.user, req.ip);
   }
 
   @Post("admins")

@@ -14,14 +14,14 @@ export class AdminDiscountController {
 
   @Get()
   @ApiOperation({ summary: "카드 할인 목록" })
-  @Permissions("discount:manage")
+  @Permissions("discount:read")
   listDiscounts() {
     return this.adminDiscount.listDiscounts();
   }
 
   @Get(":id")
   @ApiOperation({ summary: "카드 할인 상세" })
-  @Permissions("discount:manage")
+  @Permissions("discount:read")
   getDiscount(@Param("id") id: string) {
     return this.adminDiscount.getDiscount(BigInt(id));
   }

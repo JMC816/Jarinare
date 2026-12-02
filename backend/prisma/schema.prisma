@@ -530,3 +530,25 @@ model SchedulerJobSetting {
 
   @@map("scheduler_job_settings")
 }
+
+model AdminMenu {
+  id               Int      @id @default(autoincrement())
+  code             String   @unique @db.VarChar(50)
+  name             String   @db.VarChar(50)
+  path             String   @db.VarChar(100)
+  icon             String?  @db.VarChar(50)
+  parentId         Int?
+  sortOrder        Int      @default(0)
+  isActive         Boolean  @default(true)
+  readPermission   String?  @db.VarChar(50)
+  managePermission String?  @db.VarChar(50)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  parent   AdminMenu?  @relation("MenuTree", fields: [parentId], references: [id])
+  children AdminMenu[] @relation("MenuTree")
+
+  @@index([parentId])
+  @@index([sortOrder])
+  @@map("admin_menus")
+}

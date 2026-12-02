@@ -14,14 +14,14 @@ export class AdminMembershipController {
 
   @Get()
   @ApiOperation({ summary: "멤버십 등급 목록" })
-  @Permissions("membership:manage")
+  @Permissions("membership:read")
   listTiers() {
     return this.adminMembership.listTiers();
   }
 
   @Get(":id")
   @ApiOperation({ summary: "멤버십 등급 상세" })
-  @Permissions("membership:manage")
+  @Permissions("membership:read")
   getTier(@Param("id") id: string) {
     return this.adminMembership.getTier(BigInt(id));
   }

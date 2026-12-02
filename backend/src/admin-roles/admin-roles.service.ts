@@ -1,4 +1,6 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
+import * as bcrypt from "bcrypt";
+import * as crypto from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
@@ -7,6 +9,7 @@ import { RolePermissionsService } from "../role-permissions/role-permissions.ser
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import type {
   AssignAdminDto,
+  CreateAdminAccountDto,
   CreateRoleDto,
   UpdateAdminRoleDto,
   UpdateRoleDto,
@@ -55,6 +58,9 @@ export class AdminRolesService {
   async updateRole(id: bigint, dto: UpdateRoleDto, actor: AuthUser, ip: string | undefined) {
     const role = await this.prisma.adminRole.findUnique({ where: { id } });
     if (!role) throw new AppException(ErrorCode.NOT_FOUND, "역할을 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+    if (role.code === "SUPER_ADMIN") {
+      throw new AppException(ErrorCode.FORBIDDEN, "SUPER_ADMIN 역할은 수정할 수 없습니다.", HttpStatus.FORBIDDEN);
+    }
 
     const before = { name: role.name, permissions: role.permissions };
     const updated = await this.prisma.adminRole.update({
@@ -85,6 +91,9 @@ export class AdminRolesService {
       include: { _count: { select: { users: true } } },
     });
     if (!role) throw new AppException(ErrorCode.NOT_FOUND, "역할을 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+    if (role.code === "SUPER_ADMIN") {
+      throw new AppException(ErrorCode.FORBIDDEN, "SUPER_ADMIN 역할은 삭제할 수 없습니다.", HttpStatus.FORBIDDEN);
+    }
     if (role._count.users > 0) {
       throw new AppException(ErrorCode.CONFLICT, "해당 역할을 사용 중인 어드민이 있습니다.", HttpStatus.CONFLICT);
     }
@@ -113,6 +122,7 @@ export class AdminRolesService {
         idx: true,
         email: true,
         name: true,
+        lastLoginAt: true,
         adminRole: { select: { id: true, code: true, name: true } },
         createdAt: true,
       },
@@ -123,9 +133,43 @@ export class AdminRolesService {
       idx: u.idx.toString(),
       email: u.email,
       name: u.name,
+      lastLoginAt: u.lastLoginAt,
       role: u.adminRole ? { ...u.adminRole, id: u.adminRole.id.toString() } : null,
       createdAt: u.createdAt,
     }));
+  }
+
+  async createAdminAccount(dto: CreateAdminAccountDto, actor: AuthUser, ip: string | undefined) {
+    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    if (existing) throw new AppException(ErrorCode.CONFLICT, "이미 사용 중인 이메일입니다.", HttpStatus.CONFLICT);
+
+    const role = await this.prisma.adminRole.findUnique({ where: { id: BigInt(dto.roleId) } });
+    if (!role) throw new AppException(ErrorCode.NOT_FOUND, "역할을 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+
+    const tempPassword = crypto.randomBytes(6).toString("hex");
+    const hashed = await bcrypt.hash(tempPassword, 10);
+
+    const user = await this.prisma.user.create({
+      data: {
+        email: dto.email,
+        name: dto.name,
+        password: hashed,
+        provider: "email",
+        adminRoleId: BigInt(dto.roleId),
+      },
+    });
+
+    this.audit.log({
+      actorIdx: actor.idx,
+      action: "admin.create",
+      targetType: "user",
+      targetId: user.idx.toString(),
+      before: null,
+      after: { email: dto.email, name: dto.name, roleCode: role.code },
+      ip,
+    });
+
+    return { success: true, tempPassword };
   }
 
   async assignAdmin(dto: AssignAdminDto, actor: AuthUser, ip: string | undefined) {
@@ -154,9 +198,22 @@ export class AdminRolesService {
   }
 
   async updateAdminRole(targetIdx: bigint, dto: UpdateAdminRoleDto, actor: AuthUser, ip: string | undefined) {
-    const user = await this.prisma.user.findUnique({ where: { idx: targetIdx } });
+    if (BigInt(actor.idx) === targetIdx) {
+      throw new AppException(ErrorCode.FORBIDDEN, "자신의 역할은 변경할 수 없습니다.", HttpStatus.FORBIDDEN);
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { idx: targetIdx },
+      include: { adminRole: true },
+    });
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
     if (!user.adminRoleId) throw new AppException(ErrorCode.NOT_FOUND, "어드민 계정이 아닙니다.", HttpStatus.NOT_FOUND);
+
+    if (user.adminRole?.code === "SUPER_ADMIN") {
+      const superAdminCount = await this.prisma.user.count({ where: { adminRole: { code: "SUPER_ADMIN" } } });
+      if (superAdminCount <= 1) {
+        throw new AppException(ErrorCode.FORBIDDEN, "마지막 SUPER_ADMIN의 역할은 변경할 수 없습니다.", HttpStatus.FORBIDDEN);
+      }
+    }
 
     const role = await this.prisma.adminRole.findUnique({ where: { id: BigInt(dto.roleId) } });
     if (!role) throw new AppException(ErrorCode.NOT_FOUND, "역할을 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
@@ -180,9 +237,22 @@ export class AdminRolesService {
   }
 
   async removeAdmin(targetIdx: bigint, actor: AuthUser, ip: string | undefined) {
-    const user = await this.prisma.user.findUnique({ where: { idx: targetIdx } });
+    if (BigInt(actor.idx) === targetIdx) {
+      throw new AppException(ErrorCode.FORBIDDEN, "자신의 어드민 권한은 해제할 수 없습니다.", HttpStatus.FORBIDDEN);
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { idx: targetIdx },
+      include: { adminRole: true },
+    });
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
     if (!user.adminRoleId) throw new AppException(ErrorCode.NOT_FOUND, "어드민 계정이 아닙니다.", HttpStatus.NOT_FOUND);
+
+    if (user.adminRole?.code === "SUPER_ADMIN") {
+      const superAdminCount = await this.prisma.user.count({ where: { adminRole: { code: "SUPER_ADMIN" } } });
+      if (superAdminCount <= 1) {
+        throw new AppException(ErrorCode.FORBIDDEN, "마지막 SUPER_ADMIN의 어드민 권한은 해제할 수 없습니다.", HttpStatus.FORBIDDEN);
+      }
+    }
 
     await this.prisma.user.update({
       where: { idx: targetIdx },

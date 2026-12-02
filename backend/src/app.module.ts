@@ -32,6 +32,7 @@ import { AdminBoardModule } from "./admin-board/admin-board.module";
 import { AdminReservationModule } from "./admin-reservation/admin-reservation.module";
 import { AdminNotificationModule } from "./admin-notification/admin-notification.module";
 import { AdminSchedulerRunnerModule } from "./scheduler/admin-scheduler-runner.module";
+import { AdminMenusModule } from "./admin-menus/admin-menus.module";
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { AdminSchedulerRunnerModule } from "./scheduler/admin-scheduler-runner.m
     AdminReservationModule,
     AdminNotificationModule,
     AdminSchedulerRunnerModule,
+    AdminMenusModule,
     UsersModule,
     BoardModule,
     CommentModule,

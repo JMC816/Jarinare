@@ -2,19 +2,18 @@
  * @role: pages — 어드민 역할·권한 관리
  * @rule: 레이아웃 조합 + 역할·메뉴·어드민·활동로그 관리 UI
  */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AdminLayout from '@/widgets/Admin/Layout/ui/AdminLayout';
 import { useCurrentUser } from '@/features/Auth/hooks/useCurrentUser';
 import {
   listRolesApi, createRoleApi, updateRoleApi, deleteRoleApi,
-  listAdminsApi, updateAdminRoleApi, removeAdminApi, createAdminAccountApi,
+  listAdminsApi, updateAdminRoleApi, createAdminAccountApi,
   type AdminRole, type AdminAccount,
 } from '@/features/Admin/Roles/api/adminRolesApi';
 import {
   getMenusForRoleApi, type MenuTreeItem, type AccessLevel,
 } from '@/features/Admin/Roles/api/adminMenusApi';
-import { listAuditLogsApi, getAuditLogApi, type AuditLogItem, type AuditLogDetail } from '@/features/Admin/Roles/api/adminAuditApi';
 
 // ── 유틸 ─────────────────────────────────────────────────────────────────────
 
@@ -242,14 +241,6 @@ function AddMenuModal({
 
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
-  const toggleExpand = (id: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setExpandedIds(prev => {
-      const s = new Set(prev);
-      s.has(id) ? s.delete(id) : s.add(id);
-      return s;
-    });
-  };
 
   const handleConfirm = () => {
     if (!name.trim() || !path.trim()) return;
@@ -750,155 +741,11 @@ function CreateAdminModal({
   );
 }
 
-// ── 서브컴포넌트: 활동 로그 뷰 ────────────────────────────────────────────
-
-function AuditLogView({ admins }: { admins: AdminAccount[] }) {
-  const [actor, setActor] = useState('');
-  const [action, setAction] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [page, setPage] = useState(1);
-  const [detail, setDetail] = useState<AuditLogDetail | null>(null);
-
-  const adminMap = Object.fromEntries(admins.map(a => [a.idx, a.name]));
-
-  const { data, isLoading } = useQuery({
-    queryKey: ['audit-logs', actor, action, from, to, page],
-    queryFn: () => listAuditLogsApi({
-      actor: actor ? Number(actor) : undefined,
-      action: action || undefined,
-      from: from || undefined,
-      to: to || undefined,
-      page,
-      limit: 20,
-    }),
-  });
-
-  const handleRowClick = async (item: AuditLogItem) => {
-    try {
-      const d = await getAuditLogApi(item.id);
-      setDetail(d);
-    } catch { /* ignore */ }
-  };
-
-  return (
-    <div>
-      {/* 필터 */}
-      <div className="mb-4 flex flex-wrap gap-3">
-        <select
-          value={actor}
-          onChange={e => { setActor(e.target.value); setPage(1); }}
-          className="rounded-xl border border-gray-200 px-3 py-2 text-base focus:border-blue focus:outline-none"
-        >
-          <option value="">전체 작업자</option>
-          {admins.map(a => <option key={a.idx} value={a.idx}>{a.name}</option>)}
-        </select>
-        <input
-          value={action}
-          onChange={e => { setAction(e.target.value); setPage(1); }}
-          placeholder="작업 종류 (예: user.suspend)"
-          className="rounded-xl border border-gray-200 px-3 py-2 text-base focus:border-blue focus:outline-none"
-        />
-        <input type="date" value={from} onChange={e => { setFrom(e.target.value); setPage(1); }}
-          className="rounded-xl border border-gray-200 px-3 py-2 text-base focus:border-blue focus:outline-none" />
-        <input type="date" value={to} onChange={e => { setTo(e.target.value); setPage(1); }}
-          className="rounded-xl border border-gray-200 px-3 py-2 text-base focus:border-blue focus:outline-none" />
-      </div>
-
-      <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white">
-        <table className="w-full text-base">
-          <thead>
-            <tr className="border-b border-gray-100 bg-gray-50 text-sm font-semibold text-gray-500">
-              <th className="px-4 py-3 text-left">작업자</th>
-              <th className="px-4 py-3 text-left">작업</th>
-              <th className="px-4 py-3 text-left">대상</th>
-              <th className="px-4 py-3 text-left">일시</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              <tr><td colSpan={4} className="py-12 text-center text-base text-gray-400">불러오는 중...</td></tr>
-            ) : !data?.items?.length ? (
-              <tr><td colSpan={4} className="py-12 text-center text-base text-gray-400">로그가 없습니다.</td></tr>
-            ) : (
-              data.items.map(item => (
-                <tr key={item.id} onClick={() => handleRowClick(item)}
-                  className="cursor-pointer border-b border-gray-50 hover:bg-gray-50">
-                  <td className="px-4 py-3 font-medium text-gray-800">
-                    {adminMap[String(item.actorIdx)] ?? `#${item.actorIdx}`}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-lightBlue px-2 py-0.5 text-sm font-semibold text-blue">{item.action}</span>
-                  </td>
-                  <td className="px-4 py-3 text-gray-500">{item.targetType} #{item.targetId}</td>
-                  <td className="px-4 py-3 text-gray-400">{formatDate(item.createdAt)}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {data && data.totalPages > 1 && (
-        <div className="mt-4 flex justify-center gap-2">
-          {Array.from({ length: data.totalPages }, (_, i) => i + 1).map(p => (
-            <button key={p} onClick={() => setPage(p)}
-              className={`h-8 w-8 rounded-lg text-sm font-semibold ${
-                p === page ? 'bg-blue text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}>
-              {p}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* 상세 모달 */}
-      {detail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setDetail(null)}>
-          <div className="max-h-[80vh] w-[600px] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="font-bold text-gray-900">{detail.action}</h3>
-              <button onClick={() => setDetail(null)} className="text-gray-400 hover:text-gray-600">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-            <dl className="space-y-3 text-base">
-              <div className="flex gap-3"><dt className="w-20 shrink-0 text-gray-500">작업자</dt><dd>{adminMap[String(detail.actorIdx)] ?? `#${detail.actorIdx}`}</dd></div>
-              <div className="flex gap-3"><dt className="w-20 shrink-0 text-gray-500">대상</dt><dd>{detail.targetType} #{detail.targetId}</dd></div>
-              <div className="flex gap-3"><dt className="w-20 shrink-0 text-gray-500">일시</dt><dd>{formatDate(detail.createdAt)}</dd></div>
-              {detail.ip && <div className="flex gap-3"><dt className="w-20 shrink-0 text-gray-500">IP</dt><dd>{detail.ip}</dd></div>}
-            </dl>
-            {(detail.before || detail.after) && (
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div>
-                  <p className="mb-2 text-sm font-semibold text-gray-500">변경 전</p>
-                  <pre className="max-h-60 overflow-auto rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
-                    {JSON.stringify(detail.before, null, 2)}
-                  </pre>
-                </div>
-                <div>
-                  <p className="mb-2 text-sm font-semibold text-gray-500">변경 후</p>
-                  <pre className="max-h-60 overflow-auto rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
-                    {JSON.stringify(detail.after, null, 2)}
-                  </pre>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ── 메인 페이지 ───────────────────────────────────────────────────────────
 
 const AdminRolesPage = () => {
   const { user: currentUser } = useCurrentUser();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<'roles' | 'audit'>('roles');
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [pendingAccess, setPendingAccess] = useState<Record<number, AccessLevel>>({});
   const [roleModalOpen, setRoleModalOpen] = useState(false);
@@ -976,15 +823,6 @@ const AdminRolesPage = () => {
     }
   };
 
-  const handleRemoveAdmin = async (admin: AdminAccount) => {
-    if (!confirm(`${admin.name}의 어드민 권한을 해제할까요?`)) return;
-    try {
-      await removeAdminApi(admin.idx);
-      refetchAdmins();
-    } catch (e: unknown) {
-      alert((e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? '오류가 발생했습니다.');
-    }
-  };
 
   const isSelf = (admin: AdminAccount) => String(admin.idx) === String(currentUser?.idx);
   const isLastSuper = (admin: AdminAccount) =>

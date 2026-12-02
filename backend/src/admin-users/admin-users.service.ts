@@ -7,7 +7,6 @@ import { AuditService, SYSTEM_ACTOR_IDX } from "../audit/audit.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
 import {
   activeUserWhere,
-  clearExpiredSuspensions,
   isSuspended,
   suspendedUserWhere,
 } from "../auth/helpers/check-suspension";
@@ -94,8 +93,6 @@ export class AdminUsersService {
   }
 
   async listUsers(query: AdminUserListQueryDto) {
-    await clearExpiredSuspensions(this.prisma);
-
     const page = query.page ?? 1;
     const skip = (page - 1) * PAGE_SIZE;
 

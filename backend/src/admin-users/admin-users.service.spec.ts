@@ -1,5 +1,4 @@
 import "reflect-metadata";
-import { Logger } from "@nestjs/common";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { AdminUsersService } from "./admin-users.service";
@@ -119,8 +118,7 @@ describe("AdminUsersService.listUsers — 검색 대상·정렬", () => {
     // 목록과 전체 건수는 항상 같은 조건이어야 한다
     const run = async (query: AdminUserListQueryDto) => {
       await service.listUsers(query);
-      // 첫 번째 findMany 는 만료된 정지 값 정리용, 마지막이 목록 조회
-      const args = prisma.user.findMany.mock.calls.at(-1)[0];
+      const args = prisma.user.findMany.mock.calls[0][0];
       expect(prisma.user.count).toHaveBeenCalledWith({ where: args.where });
       return args;
     };
@@ -555,51 +553,19 @@ describe("AdminUsersService — 정지 기간이 끝난 회원 표시", () => {
   });
 });
 
-describe("AdminUsersService.listUsers — 만료된 정지 값 정리", () => {
-  const expiredWhere = { status: { not: "withdrawn" }, suspendedUntil: { lte: expect.any(Date) } };
-
-  function make(expired: { idx: bigint }[]) {
+describe("AdminUsersService.listUsers — 정지 값은 바꾸지 않음", () => {
+  it("정지 기간이 끝난 회원이 있어도 목록 조회만 하고 DB 를 수정하지 않는다", async () => {
     const prisma = {
       user: {
         count: jest.fn().mockResolvedValue(0),
-        findMany: jest.fn().mockResolvedValue([]).mockResolvedValueOnce(expired),
-        updateMany: jest.fn().mockResolvedValue({ count: expired.length }),
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
       },
       $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
     };
-    const audit = { log: jest.fn() };
-    return { prisma, audit, service: new AdminUsersService(prisma as any, audit as any, {} as any) };
-  }
-
-  afterEach(() => jest.restoreAllMocks());
-
-  it("기간이 끝난 회원의 값을 먼저 지운 뒤 목록을 조회하고, 감사 로그는 남기지 않는다", async () => {
-    const { prisma, audit, service } = make([{ idx: 5n }, { idx: 7n }]);
+    const service = new AdminUsersService(prisma as any, { log: jest.fn() } as any, {} as any);
     await service.listUsers({});
-    expect(prisma.user.findMany.mock.calls[0][0]).toEqual({ where: expiredWhere, select: { idx: true } });
-    // 찾은 뒤 다시 정지된 회원은 지우지 않도록 종료일시를 다시 확인
-    expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { idx: { in: [5n, 7n] }, ...expiredWhere },
-      data: { status: "active", suspendedUntil: null, suspendReason: null },
-    });
-    expect(prisma.user.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
-      prisma.user.findMany.mock.invocationCallOrder[1],
-    );
-    expect(audit.log).not.toHaveBeenCalled();
-  });
-
-  it("기간이 끝난 회원이 없으면 DB 를 수정하지 않는다", async () => {
-    const { prisma, service } = make([]);
-    await service.listUsers({});
-    expect(prisma.user.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
-  });
-
-  it("정리에 실패해도 로그만 남기고 목록을 반환한다", async () => {
-    const { prisma, service } = make([{ idx: 5n }]);
-    const error = jest.spyOn(Logger.prototype, "error").mockImplementation();
-    prisma.user.updateMany.mockRejectedValueOnce(new Error("DB down"));
-    await expect(service.listUsers({})).resolves.toMatchObject({ data: [], total: 0 });
-    expect(error).toHaveBeenCalledTimes(1);
   });
 });

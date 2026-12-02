@@ -73,20 +73,3 @@ export async function checkSuspension(
     logClearFailure(`idx=${user.idx}`, e);
   }
 }
-
-/** 정지 기간이 끝난 모든 회원의 남은 정지 값을 지운다 (어드민 회원 목록 조회 시). 감사 로그는 남기지 않는다. */
-export async function clearExpiredSuspensions(prisma: PrismaService): Promise<void> {
-  const where = expiredUserWhere(new Date());
-  try {
-    // suspendedUntil 에 인덱스가 없어 바로 수정하면 회원 전체가 잠길 수 있으므로, 대상을 먼저 찾아 그 회원만 수정
-    const expired = await prisma.user.findMany({ where, select: { idx: true } });
-    if (expired.length === 0) return;
-    await prisma.user.updateMany({
-      // 찾은 뒤 다시 정지된 회원은 지우지 않도록 종료일시를 다시 확인
-      where: { idx: { in: expired.map((u) => u.idx) }, ...where },
-      data: CLEARED_SUSPENSION,
-    });
-  } catch (e) {
-    logClearFailure("회원 목록", e);
-  }
-}

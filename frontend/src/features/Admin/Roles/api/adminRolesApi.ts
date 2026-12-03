@@ -65,7 +65,7 @@ export const removeAdminApi = async (idx: string) => {
 };
 
 export const createAdminAccountApi = async (dto: { email: string; name: string; roleId: number }): Promise<{ success: boolean; tempPassword: string }> => {
-  const { data } = await backendClient.post('/api/admin/roles/admins/create', dto);
+  const { data } = await backendClient.post('/api/admin/admins/create', dto);
   return data;
 };
 

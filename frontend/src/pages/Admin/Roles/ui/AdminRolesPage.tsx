@@ -994,12 +994,6 @@ const AdminRolesPage = () => {
                               </td>
                               <td className="px-4 py-3">
                                 <div className="flex gap-1.5">
-                                  <button
-                                    disabled={locked}
-                                    className="rounded-md bg-lightBlue px-4 py-2 text-base font-semibold text-blue hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
-                                  >
-                                    역할변경
-                                  </button>
                                   {inactive ? (
                                     <button
                                       onClick={() => setInactiveAdmins(prev => { const s = new Set(prev); s.delete(admin.idx); return s; })}

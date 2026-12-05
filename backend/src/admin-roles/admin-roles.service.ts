@@ -11,6 +11,7 @@ import type {
   AssignAdminDto,
   CreateAdminAccountDto,
   CreateRoleDto,
+  SetAdminStatusDto,
   UpdateAdminRoleDto,
   UpdateRoleDto,
 } from "./dto/admin-roles.dto";
@@ -122,6 +123,8 @@ export class AdminRolesService {
         idx: true,
         email: true,
         name: true,
+        status: true,
+        suspendedUntil: true,
         lastLoginAt: true,
         adminRole: { select: { id: true, code: true, name: true } },
         createdAt: true,
@@ -133,10 +136,60 @@ export class AdminRolesService {
       idx: u.idx.toString(),
       email: u.email,
       name: u.name,
+      status: u.status,
       lastLoginAt: u.lastLoginAt,
       role: u.adminRole ? { ...u.adminRole, id: u.adminRole.id.toString() } : null,
       createdAt: u.createdAt,
     }));
+  }
+
+  async setAdminActive(targetIdx: bigint, dto: SetAdminStatusDto, actor: AuthUser, ip: string | undefined) {
+    if (BigInt(actor.idx) === targetIdx) {
+      throw new AppException(ErrorCode.FORBIDDEN, "자신의 계정은 변경할 수 없습니다.", HttpStatus.FORBIDDEN);
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { idx: targetIdx },
+      include: { adminRole: true },
+    });
+    if (!user || !user.adminRoleId) {
+      throw new AppException(ErrorCode.NOT_FOUND, "어드민 계정이 아닙니다.", HttpStatus.NOT_FOUND);
+    }
+
+    if (!dto.active && user.adminRole?.code === "SUPER_ADMIN") {
+      const superAdminCount = await this.prisma.user.count({ where: { adminRole: { code: "SUPER_ADMIN" } } });
+      if (superAdminCount <= 1) {
+        throw new AppException(ErrorCode.FORBIDDEN, "마지막 SUPER_ADMIN은 비활성화할 수 없습니다.", HttpStatus.FORBIDDEN);
+      }
+    }
+
+    if (dto.active) {
+      await this.prisma.user.update({
+        where: { idx: targetIdx },
+        data: { status: "active", suspendedUntil: null, suspendReason: null },
+      });
+    } else {
+      await this.prisma.user.update({
+        where: { idx: targetIdx },
+        data: {
+          status: "suspended",
+          suspendedUntil: new Date("2099-12-31"),
+          suspendReason: "admin_deactivated",
+          refreshToken: null,
+        },
+      });
+    }
+
+    this.audit.log({
+      actorIdx: actor.idx,
+      action: dto.active ? "admin.activate" : "admin.deactivate",
+      targetType: "user",
+      targetId: targetIdx.toString(),
+      before: { status: user.status },
+      after: { status: dto.active ? "active" : "suspended" },
+      ip,
+    });
+
+    return { success: true };
   }
 
   async createAdminAccount(dto: CreateAdminAccountDto, actor: AuthUser, ip: string | undefined) {
@@ -151,6 +204,7 @@ export class AdminRolesService {
 
     const user = await this.prisma.user.create({
       data: {
+        userId: dto.email,
         email: dto.email,
         name: dto.name,
         password: hashed,

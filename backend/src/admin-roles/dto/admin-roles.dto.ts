@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsArray, IsEmail, IsIn, IsInt, IsOptional, IsString, MinLength } from "class-validator";
+import { IsArray, IsBoolean, IsEmail, IsInt, IsOptional, IsString, MinLength } from "class-validator";
 import { Type } from "class-transformer";
-import { PERMISSIONS } from "../../auth/permission.types";
 
 export class CreateRoleDto {
   @ApiProperty({ example: "CS" })
@@ -16,7 +15,7 @@ export class CreateRoleDto {
 
   @ApiProperty({ example: ["user:read", "report:read"] })
   @IsArray()
-  @IsIn(PERMISSIONS, { each: true })
+  @IsString({ each: true })
   permissions!: string[];
 }
 
@@ -30,7 +29,7 @@ export class UpdateRoleDto {
   @ApiPropertyOptional({ example: ["user:read", "report:read", "report:resolve"] })
   @IsOptional()
   @IsArray()
-  @IsIn(PERMISSIONS, { each: true })
+  @IsString({ each: true })
   permissions?: string[];
 }
 
@@ -67,4 +66,10 @@ export class UpdateAdminRoleDto {
   @Type(() => Number)
   @IsInt()
   roleId!: number;
+}
+
+export class SetAdminStatusDto {
+  @ApiProperty({ example: true, description: "true = 활성화, false = 비활성화" })
+  @IsBoolean()
+  active!: boolean;
 }

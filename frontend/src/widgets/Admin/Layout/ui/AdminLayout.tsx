@@ -87,6 +87,7 @@ const NAV_ICONS: Record<string, React.ReactNode> = {
 
 function renderNavItem(item: MenuTreeItem, pathname: string): React.ReactNode {
   if (item.access === 'none') return null;
+  if (!item.path) return null;
 
   const active = pathname === item.path || pathname.startsWith(item.path + '/');
 
@@ -98,19 +99,16 @@ function renderNavItem(item: MenuTreeItem, pathname: string): React.ReactNode {
           active ? 'bg-lightBlue text-blue' : 'text-gray-500 hover:bg-gray-100'
         }`}
       >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={`shrink-0 ${active ? 'text-blue' : 'text-gray-400'}`}
-        >
-          {NAV_ICONS[item.path] ?? <circle cx="12" cy="12" r="4" />}
-        </svg>
+        {item.icon?.startsWith('<') ? (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+            className={`shrink-0 ${active ? 'text-blue' : 'text-gray-400'}`}
+            dangerouslySetInnerHTML={{ __html: item.icon }} />
+        ) : (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+            className={`shrink-0 ${active ? 'text-blue' : 'text-gray-400'}`}>
+            {NAV_ICONS[item.path] ?? <circle cx="12" cy="12" r="4" />}
+          </svg>
+        )}
         <span className="text-sm font-semibold">{item.name}</span>
       </Link>
       {item.children.length > 0 && (

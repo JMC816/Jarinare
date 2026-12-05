@@ -536,7 +536,7 @@ model AdminMenu {
   code             String   @unique @db.VarChar(50)
   name             String   @db.VarChar(50)
   path             String   @db.VarChar(100)
-  icon             String?  @db.VarChar(50)
+  icon             String?  @db.Text
   parentId         Int?
   sortOrder        Int      @default(0)
   isActive         Boolean  @default(true)

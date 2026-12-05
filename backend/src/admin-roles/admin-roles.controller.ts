@@ -18,6 +18,7 @@ import {
   AssignAdminDto,
   CreateAdminAccountDto,
   CreateRoleDto,
+  SetAdminStatusDto,
   UpdateAdminRoleDto,
   UpdateRoleDto,
 } from "./dto/admin-roles.dto";
@@ -83,6 +84,17 @@ export class AdminRolesController {
   @Permissions("admin:manage")
   assignAdmin(@Body() dto: AssignAdminDto, @Req() req: Request & { user: AuthUser }) {
     return this.adminRoles.assignAdmin(dto, req.user, req.ip);
+  }
+
+  @Patch("admins/:idx/status")
+  @ApiOperation({ summary: "어드민 계정 활성화·비활성화" })
+  @Permissions("admin:manage")
+  setAdminStatus(
+    @Param("idx") idx: string,
+    @Body() dto: SetAdminStatusDto,
+    @Req() req: Request & { user: AuthUser },
+  ) {
+    return this.adminRoles.setAdminActive(parseUserIdxParam(idx), dto, req.user, req.ip);
   }
 
   @Patch("users/:idx/role")

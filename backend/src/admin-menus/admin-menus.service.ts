@@ -4,7 +4,7 @@ import { ErrorCode } from "../common/errors/error-code";
 import { AuditService } from "../audit/audit.service";
 import { PrismaService } from "../prisma/prisma.service";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
-import type { UpdateMenuDto } from "./dto/admin-menus.dto";
+import type { CreateMenuDto, UpdateMenuDto } from "./dto/admin-menus.dto";
 
 export type AccessLevel = "none" | "read" | "manage";
 
@@ -119,6 +119,46 @@ export class AdminMenusService {
     return this.buildTree(rows, permissions, false);
   }
 
+  async createMenu(dto: CreateMenuDto, actor: AuthUser, ip: string | undefined) {
+    const siblings = await this.prisma.adminMenu.findMany({
+      where: { parentId: dto.parentId ?? null },
+      select: { sortOrder: true },
+    });
+    const nextOrder = siblings.length
+      ? Math.max(...siblings.map((s) => s.sortOrder)) + 1
+      : 0;
+
+    const code = dto.path.replace(/^\//, "").replace(/\//g, "-") || dto.name;
+    const pathCode = dto.path
+      .replace(/^\/admin\//, "")
+      .replace(/^\//, "")
+      .replace(/\//g, "-") || dto.name.toLowerCase().replace(/\s+/g, "-");
+
+    const menu = await this.prisma.adminMenu.create({
+      data: {
+        name: dto.name,
+        path: dto.path,
+        code,
+        icon: dto.icon ?? null,
+        parentId: dto.parentId ?? null,
+        sortOrder: nextOrder,
+        readPermission: dto.readPermission ?? null,
+        managePermission: dto.managePermission ?? `${pathCode}:manage`,
+      },
+    });
+
+    this.audit.log({
+      actorIdx: actor.idx,
+      action: "admin_menu.create",
+      targetType: "admin_menu",
+      targetId: menu.id.toString(),
+      after: { name: menu.name, path: menu.path, parentId: menu.parentId },
+      ip,
+    });
+
+    return menu;
+  }
+
   async getAllMenus(): Promise<MenuTreeItem[]> {
     const rows = await this.prisma.adminMenu.findMany({
       orderBy: [{ parentId: "asc" }, { sortOrder: "asc" }],
@@ -145,6 +185,8 @@ export class AdminMenusService {
         ...(dto.icon !== undefined && { icon: dto.icon }),
         ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
         ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+        ...(dto.readPermission !== undefined && { readPermission: dto.readPermission }),
+        ...(dto.managePermission !== undefined && { managePermission: dto.managePermission }),
       },
     });
 

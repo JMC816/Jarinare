@@ -102,7 +102,7 @@ export class AdminUsersController {
 
   @Post(":idx/points")
   @ApiOperation({ summary: "포인트 지급·차감" })
-  @Permissions("point:adjust")
+  @Permissions("users:point")
   adjustPoints(
     @Param("idx") idx: string,
     @Body() dto: AdjustPointDto,

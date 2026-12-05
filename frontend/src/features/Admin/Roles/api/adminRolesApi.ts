@@ -12,6 +12,7 @@ export interface AdminAccount {
   idx: string;
   email: string | null;
   name: string;
+  status: string;
   lastLoginAt: string | null;
   role: { id: string; code: string; name: string } | null;
   createdAt: string;
@@ -61,6 +62,11 @@ export const updateAdminRoleApi = async (idx: string, roleId: number) => {
 
 export const removeAdminApi = async (idx: string) => {
   const { data } = await backendClient.delete(`/api/admin/admins/${idx}`);
+  return data;
+};
+
+export const setAdminStatusApi = async (idx: string, active: boolean): Promise<{ success: boolean }> => {
+  const { data } = await backendClient.patch(`/api/admin/admins/${idx}/status`, { active });
   return data;
 };
 

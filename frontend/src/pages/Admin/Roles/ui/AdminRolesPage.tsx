@@ -132,7 +132,7 @@ function RoleSelect({
 // ── 서브컴포넌트: 메뉴 행 ─────────────────────────────────────────────────
 
 function MenuRow({
-  menu, pendingAccess, onChange, disabled, depth = 0, dragHandleProps,
+  menu, pendingAccess, onChange, disabled, depth = 0,
   subPerms, onSubPermChange,
 }: {
   menu: MenuTreeItem;
@@ -140,7 +140,6 @@ function MenuRow({
   onChange: (id: number, val: AccessLevel) => void;
   disabled: boolean;
   depth?: number;
-  dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>;
   subPerms?: Record<string, boolean>;
   onSubPermChange?: (key: string, val: boolean) => void;
 }) {
@@ -159,8 +158,7 @@ function MenuRow({
     <div>
       <div
         onClick={() => isUsers && setUsersExpanded(v => !v)}
-        className={`flex items-center gap-3 rounded-lg px-7 py-4 bg-gray-50 hover:bg-gray-100 ${depth > 0 ? 'ml-5 border-l-2 border-gray-200 pl-7' : ''} ${depth === 0 && dragHandleProps ? 'cursor-grab active:cursor-grabbing' : ''} ${isUsers ? 'cursor-pointer' : ''}`}
-        {...(depth === 0 ? dragHandleProps : {})}
+        className={`flex items-center gap-3 rounded-lg px-7 py-4 bg-gray-50 hover:bg-gray-100 ${depth > 0 ? 'ml-5 border-l-2 border-gray-200 pl-7' : ''} ${isUsers ? 'cursor-pointer' : ''}`}
       >
         {isUsers ? (
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
@@ -927,9 +925,6 @@ const AdminRolesPage = () => {
     setPendingAccess(prev => ({ ...prev, [id]: val }));
   };
 
-  const handleMenuEdit = (id: number, changes: { name?: string; icon?: string; isActive?: boolean }) => {
-    setLocalMenus(prev => prev.map(m => m.id === id ? { ...m, ...changes } : m));
-  };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;

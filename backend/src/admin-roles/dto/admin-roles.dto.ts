@@ -31,6 +31,13 @@ export class UpdateRoleDto {
   @IsArray()
   @IsString({ each: true })
   permissions?: string[];
+
+  @ApiPropertyOptional({ example: [1, 3, 2, 5], description: "최상위 메뉴 ID 순서 배열 (역할별)" })
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  @Type(() => Number)
+  menuOrder?: number[];
 }
 
 export class AssignAdminDto {

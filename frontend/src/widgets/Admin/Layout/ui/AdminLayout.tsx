@@ -9,6 +9,7 @@ import { useCurrentUser } from '@/features/Auth/hooks/useCurrentUser';
 import { useAdminLogout } from '@/features/Admin/Login/hooks/useAdminLogout';
 import { useProfileDropdown } from '@/features/Admin/Login/hooks/useProfileDropdown';
 import { getMyMenusApi, type MenuTreeItem } from '@/features/Admin/Roles/api/adminMenusApi';
+import { ADMIN_ICON_MAP } from '@/shared/constants/adminIcons';
 
 /* path → SVG 내부 엘리먼트 맵 */
 const NAV_ICONS: Record<string, React.ReactNode> = {
@@ -103,6 +104,11 @@ function renderNavItem(item: MenuTreeItem, pathname: string): React.ReactNode {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
             className={`shrink-0 ${active ? 'text-blue' : 'text-gray-400'}`}
             dangerouslySetInnerHTML={{ __html: item.icon }} />
+        ) : item.icon && ADMIN_ICON_MAP[item.icon] ? (
+          (() => {
+            const LIcon = ADMIN_ICON_MAP[item.icon!];
+            return <LIcon width={18} height={18} strokeWidth={2} className={`shrink-0 ${active ? 'text-blue' : 'text-gray-400'}`} />;
+          })()
         ) : (
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
             className={`shrink-0 ${active ? 'text-blue' : 'text-gray-400'}`}>

@@ -55,6 +55,7 @@ export type AdminRoleCountAggregateOutputType = {
   code: number
   name: number
   permissions: number
+  menuOrder: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -90,6 +91,7 @@ export type AdminRoleCountAggregateInputType = {
   code?: true
   name?: true
   permissions?: true
+  menuOrder?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -186,6 +188,7 @@ export type AdminRoleGroupByOutputType = {
   code: string
   name: string
   permissions: runtime.JsonValue
+  menuOrder: runtime.JsonValue | null
   createdAt: Date
   updatedAt: Date
   _count: AdminRoleCountAggregateOutputType | null
@@ -218,6 +221,7 @@ export type AdminRoleWhereInput = {
   code?: Prisma.StringFilter<"AdminRole"> | string
   name?: Prisma.StringFilter<"AdminRole"> | string
   permissions?: Prisma.JsonFilter<"AdminRole">
+  menuOrder?: Prisma.JsonNullableFilter<"AdminRole">
   createdAt?: Prisma.DateTimeFilter<"AdminRole"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AdminRole"> | Date | string
   users?: Prisma.UserListRelationFilter
@@ -228,6 +232,7 @@ export type AdminRoleOrderByWithRelationInput = {
   code?: Prisma.SortOrder
   name?: Prisma.SortOrder
   permissions?: Prisma.SortOrder
+  menuOrder?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   users?: Prisma.UserOrderByRelationAggregateInput
@@ -242,6 +247,7 @@ export type AdminRoleWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.AdminRoleWhereInput | Prisma.AdminRoleWhereInput[]
   name?: Prisma.StringFilter<"AdminRole"> | string
   permissions?: Prisma.JsonFilter<"AdminRole">
+  menuOrder?: Prisma.JsonNullableFilter<"AdminRole">
   createdAt?: Prisma.DateTimeFilter<"AdminRole"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AdminRole"> | Date | string
   users?: Prisma.UserListRelationFilter
@@ -252,6 +258,7 @@ export type AdminRoleOrderByWithAggregationInput = {
   code?: Prisma.SortOrder
   name?: Prisma.SortOrder
   permissions?: Prisma.SortOrder
+  menuOrder?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.AdminRoleCountOrderByAggregateInput
@@ -269,6 +276,7 @@ export type AdminRoleScalarWhereWithAggregatesInput = {
   code?: Prisma.StringWithAggregatesFilter<"AdminRole"> | string
   name?: Prisma.StringWithAggregatesFilter<"AdminRole"> | string
   permissions?: Prisma.JsonWithAggregatesFilter<"AdminRole">
+  menuOrder?: Prisma.JsonNullableWithAggregatesFilter<"AdminRole">
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"AdminRole"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"AdminRole"> | Date | string
 }
@@ -278,6 +286,7 @@ export type AdminRoleCreateInput = {
   code: string
   name: string
   permissions: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
   users?: Prisma.UserCreateNestedManyWithoutAdminRoleInput
@@ -288,6 +297,7 @@ export type AdminRoleUncheckedCreateInput = {
   code: string
   name: string
   permissions: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
   users?: Prisma.UserUncheckedCreateNestedManyWithoutAdminRoleInput
@@ -298,6 +308,7 @@ export type AdminRoleUpdateInput = {
   code?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   permissions?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   users?: Prisma.UserUpdateManyWithoutAdminRoleNestedInput
@@ -308,6 +319,7 @@ export type AdminRoleUncheckedUpdateInput = {
   code?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   permissions?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   users?: Prisma.UserUncheckedUpdateManyWithoutAdminRoleNestedInput
@@ -318,6 +330,7 @@ export type AdminRoleCreateManyInput = {
   code: string
   name: string
   permissions: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -327,6 +340,7 @@ export type AdminRoleUpdateManyMutationInput = {
   code?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   permissions?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -336,6 +350,7 @@ export type AdminRoleUncheckedUpdateManyInput = {
   code?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   permissions?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -356,6 +371,7 @@ export type AdminRoleCountOrderByAggregateInput = {
   code?: Prisma.SortOrder
   name?: Prisma.SortOrder
   permissions?: Prisma.SortOrder
+  menuOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -405,6 +421,7 @@ export type AdminRoleCreateWithoutUsersInput = {
   code: string
   name: string
   permissions: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -414,6 +431,7 @@ export type AdminRoleUncheckedCreateWithoutUsersInput = {
   code: string
   name: string
   permissions: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -439,6 +457,7 @@ export type AdminRoleUpdateWithoutUsersInput = {
   code?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   permissions?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -448,6 +467,7 @@ export type AdminRoleUncheckedUpdateWithoutUsersInput = {
   code?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   permissions?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  menuOrder?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -488,6 +508,7 @@ export type AdminRoleSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   code?: boolean
   name?: boolean
   permissions?: boolean
+  menuOrder?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   users?: boolean | Prisma.AdminRole$usersArgs<ExtArgs>
@@ -501,11 +522,12 @@ export type AdminRoleSelectScalar = {
   code?: boolean
   name?: boolean
   permissions?: boolean
+  menuOrder?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type AdminRoleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "name" | "permissions" | "createdAt" | "updatedAt", ExtArgs["result"]["adminRole"]>
+export type AdminRoleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "name" | "permissions" | "menuOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["adminRole"]>
 export type AdminRoleInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   users?: boolean | Prisma.AdminRole$usersArgs<ExtArgs>
   _count?: boolean | Prisma.AdminRoleCountOutputTypeDefaultArgs<ExtArgs>
@@ -521,6 +543,7 @@ export type $AdminRolePayload<ExtArgs extends runtime.Types.Extensions.InternalA
     code: string
     name: string
     permissions: runtime.JsonValue
+    menuOrder: runtime.JsonValue | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["adminRole"]>
@@ -897,6 +920,7 @@ export interface AdminRoleFieldRefs {
   readonly code: Prisma.FieldRef<"AdminRole", 'String'>
   readonly name: Prisma.FieldRef<"AdminRole", 'String'>
   readonly permissions: Prisma.FieldRef<"AdminRole", 'Json'>
+  readonly menuOrder: Prisma.FieldRef<"AdminRole", 'Json'>
   readonly createdAt: Prisma.FieldRef<"AdminRole", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"AdminRole", 'DateTime'>
 }

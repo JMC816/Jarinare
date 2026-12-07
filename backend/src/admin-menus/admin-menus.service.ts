@@ -94,16 +94,35 @@ export class AdminMenusService {
       : (JSON.parse(role.permissions as string) as string[]);
   }
 
+  private applyMenuOrder(tree: MenuTreeItem[], menuOrder: unknown): MenuTreeItem[] {
+    if (!menuOrder) return tree;
+    const ids: number[] = Array.isArray(menuOrder)
+      ? (menuOrder as number[])
+      : (JSON.parse(menuOrder as string) as number[]);
+    const orderMap = new Map(ids.map((id, i) => [id, i]));
+    return [...tree].sort((a, b) => {
+      const ai = orderMap.get(a.id) ?? Infinity;
+      const bi = orderMap.get(b.id) ?? Infinity;
+      return ai - bi;
+    });
+  }
+
   async getMyMenus(user: AuthUser): Promise<MenuTreeItem[]> {
     if (!user.adminRoleCode) {
       throw new ForbiddenException("어드민 권한이 없습니다.");
     }
-    const permissions = await this.resolvePermissions(user.adminRoleCode);
+    const role = await this.prisma.adminRole.findUnique({ where: { code: user.adminRoleCode } });
+    const permissions = role
+      ? Array.isArray(role.permissions)
+        ? (role.permissions as string[])
+        : (JSON.parse(role.permissions as string) as string[])
+      : [];
     const rows = await this.prisma.adminMenu.findMany({
       where: { isActive: true },
       orderBy: [{ parentId: "asc" }, { sortOrder: "asc" }],
     });
-    return this.buildTree(rows, permissions, true);
+    const tree = this.buildTree(rows, permissions, true);
+    return this.applyMenuOrder(tree, role?.menuOrder);
   }
 
   async getMenusForRole(roleId: bigint): Promise<MenuTreeItem[]> {
@@ -116,7 +135,8 @@ export class AdminMenusService {
     const rows = await this.prisma.adminMenu.findMany({
       orderBy: [{ parentId: "asc" }, { sortOrder: "asc" }],
     });
-    return this.buildTree(rows, permissions, false);
+    const tree = this.buildTree(rows, permissions, false);
+    return this.applyMenuOrder(tree, role?.menuOrder);
   }
 
   async createMenu(dto: CreateMenuDto, actor: AuthUser, ip: string | undefined) {

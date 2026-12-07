@@ -470,6 +470,7 @@ export const AdminRoleScalarFieldEnum = {
   code: 'code',
   name: 'name',
   permissions: 'permissions',
+  menuOrder: 'menuOrder',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

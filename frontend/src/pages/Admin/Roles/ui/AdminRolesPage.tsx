@@ -17,6 +17,7 @@ import {
 import {
   getMenusForRoleApi, updateMenuApi, createMenuApi, type MenuTreeItem, type AccessLevel,
 } from '@/features/Admin/Roles/api/adminMenusApi';
+import { ADMIN_ICON_MAP } from '@/shared/constants/adminIcons';
 
 // ── 유틸 ─────────────────────────────────────────────────────────────────────
 
@@ -132,7 +133,7 @@ function RoleSelect({
 // ── 서브컴포넌트: 메뉴 행 ─────────────────────────────────────────────────
 
 function MenuRow({
-  menu, pendingAccess, onChange, disabled, depth = 0,
+  menu, pendingAccess, onChange, disabled, depth = 0, dragHandleListeners,
   subPerms, onSubPermChange,
 }: {
   menu: MenuTreeItem;
@@ -140,14 +141,16 @@ function MenuRow({
   onChange: (id: number, val: AccessLevel) => void;
   disabled: boolean;
   depth?: number;
+  dragHandleListeners?: React.HTMLAttributes<HTMLElement>;
   subPerms?: Record<string, boolean>;
   onSubPermChange?: (key: string, val: boolean) => void;
 }) {
-  const [usersExpanded, setUsersExpanded] = useState(false);
-
+  const [expanded, setExpanded] = useState(false);
   const access = pendingAccess[menu.id] ?? 'none';
   const isChecked = access !== 'none';
   const isUsers = menu.code === 'users';
+  const hasChildren = menu.children.length > 0;
+  const hasAccordion = isUsers || hasChildren;
 
   const handleCheck = () => {
     if (disabled) return;
@@ -157,38 +160,61 @@ function MenuRow({
   return (
     <div>
       <div
-        onClick={() => isUsers && setUsersExpanded(v => !v)}
-        className={`flex items-center gap-3 rounded-lg px-7 py-4 bg-gray-50 hover:bg-gray-100 ${depth > 0 ? 'ml-5 border-l-2 border-gray-200 pl-7' : ''} ${isUsers ? 'cursor-pointer' : ''}`}
+        onClick={() => hasAccordion && setExpanded(v => !v)}
+        className={`flex items-center gap-3 rounded-lg px-3 py-4 bg-gray-50 hover:bg-gray-100
+          ${depth > 0 ? 'ml-4 border-l-2 border-gray-100' : ''}
+          ${hasAccordion ? 'cursor-pointer' : ''}`}
       >
-        {isUsers ? (
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-            className={`shrink-0 transition-transform ${isChecked ? 'text-gray-400' : 'text-gray-300'} ${usersExpanded ? 'rotate-180' : ''}`}>
+        {dragHandleListeners && depth === 0 ? (
+          <span className="shrink-0 text-gray-300" onClick={e => e.stopPropagation()}>
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
+              <circle cx="7" cy="5" r="1.5" /><circle cx="13" cy="5" r="1.5" />
+              <circle cx="7" cy="10" r="1.5" /><circle cx="13" cy="10" r="1.5" />
+              <circle cx="7" cy="15" r="1.5" /><circle cx="13" cy="15" r="1.5" />
+            </svg>
+          </span>
+        ) : (
+          <span className="w-[14px] shrink-0" />
+        )}
+
+        {hasAccordion ? (
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+            className={`shrink-0 transition-transform ${isChecked ? 'text-gray-400' : 'text-gray-300'} ${expanded ? 'rotate-180' : ''}`}>
             <polyline points="6 9 12 15 18 9" />
           </svg>
         ) : (
           <span className="w-[13px] shrink-0" />
         )}
-        <div onClick={e => e.stopPropagation()}>
+
+        <div onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>
           <Checkbox checked={isChecked} onChange={handleCheck} disabled={disabled} />
         </div>
-        <span className={`font-semibold text-gray-700 ${depth > 0 ? 'text-sm' : 'text-base'}`}>
+
+        <span className={`flex-1 font-semibold text-gray-700 ${depth > 0 ? 'text-sm' : 'text-base'}`}>
           {menu.name}
+          {isUsers && isChecked && subPerms && (
+            <span className="ml-1.5 text-sm font-normal text-gray-400">
+              {Object.values(subPerms).filter(Boolean).length + menu.children.filter(c => (pendingAccess[c.id] ?? 'none') !== 'none').length}
+              {' / '}
+              {USERS_SUB_PERMS.length + menu.children.length}
+            </span>
+          )}
+          {!isUsers && hasChildren && isChecked && (
+            <span className="ml-1.5 text-sm font-normal text-gray-400">
+              {menu.children.filter(c => (pendingAccess[c.id] ?? 'none') !== 'none').length}/{menu.children.length}
+            </span>
+          )}
         </span>
-        {isUsers && isChecked && subPerms && (
-          <span className="ml-1.5 text-sm text-gray-400">
-            {Object.values(subPerms).filter(Boolean).length + menu.children.filter(c => (pendingAccess[c.id] ?? 'none') !== 'none').length}
-            {' / '}
-            {USERS_SUB_PERMS.length + menu.children.length}
-          </span>
-        )}
       </div>
 
       {isUsers && (
-        <div className={`grid transition-all duration-300 ease-in-out ${usersExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+        <div className={`grid transition-all duration-300 ease-in-out ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
           <div className="overflow-hidden">
             <div className="ml-5 mt-0.5 space-y-0.5 pl-3">
               {USERS_SUB_PERMS.map(item => (
-                <div key={item.key} className="flex items-center gap-3 rounded-lg px-7 py-2 hover:bg-gray-50">
+                <div key={item.key} className="flex items-center gap-3 rounded-lg px-7 py-2 hover:bg-gray-50"
+                  onPointerDown={e => e.stopPropagation()}>
                   <Checkbox
                     checked={subPerms?.[item.key] ?? false}
                     onChange={() => onSubPermChange?.(item.key, !(subPerms?.[item.key] ?? false))}
@@ -201,7 +227,8 @@ function MenuRow({
                 </div>
               ))}
               {menu.children.map(child => (
-                <div key={child.id} className="flex items-center gap-3 rounded-lg px-7 py-2 hover:bg-gray-50">
+                <div key={child.id} className="flex items-center gap-3 rounded-lg px-7 py-2 hover:bg-gray-50"
+                  onPointerDown={e => e.stopPropagation()}>
                   <Checkbox
                     checked={(pendingAccess[child.id] ?? 'none') !== 'none'}
                     onChange={() => onChange(child.id, (pendingAccess[child.id] ?? 'none') !== 'none' ? 'none' : (child.managePermission ? 'manage' : 'read'))}
@@ -215,48 +242,57 @@ function MenuRow({
         </div>
       )}
 
-      {!isUsers && menu.children.length > 0 && (
-        <div className="mt-0.5 space-y-0.5">
-          {menu.children.map(child => (
-            <MenuRow
-              key={child.id}
-              menu={child}
-              pendingAccess={pendingAccess}
-              onChange={onChange}
-              disabled={disabled}
-              depth={depth + 1}
-            />
-          ))}
+      {!isUsers && hasChildren && (
+        <div className={`grid transition-all duration-300 ease-in-out ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+          <div className="overflow-hidden">
+            <div className="mt-0.5 space-y-0.5">
+              {menu.children.map(child => (
+                <MenuRow
+                  key={child.id}
+                  menu={child}
+                  pendingAccess={pendingAccess}
+                  onChange={onChange}
+                  disabled={disabled}
+                  depth={depth + 1}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-// ── 서브컴포넌트: 메뉴 설정 행 (드래그 전용) ──────────────────────────────
+// ── 서브컴포넌트: 역할별 권한 드래그 행 래퍼 ─────────────────────────────
 
-function SortableMenuSettingRow({ menu }: { menu: MenuTreeItem }) {
+function SortableMenuRow({
+  menu, pendingAccess, onChange, disabled, subPerms, onSubPermChange,
+}: {
+  menu: MenuTreeItem;
+  pendingAccess: Record<number, AccessLevel>;
+  onChange: (id: number, val: AccessLevel) => void;
+  disabled: boolean;
+  subPerms?: Record<string, boolean>;
+  onSubPermChange?: (key: string, val: boolean) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: menu.id });
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
-      className="flex items-center gap-3 rounded-lg bg-gray-50 px-3 py-4 hover:bg-gray-100 cursor-grab active:cursor-grabbing"
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1, cursor: isDragging ? 'grabbing' : 'grab' }}
       {...attributes}
-      {...listeners}
+      {...(listeners as React.HTMLAttributes<HTMLDivElement>)}
     >
-      <button
-        className="shrink-0 text-gray-300 hover:text-gray-500"
-        tabIndex={-1}
-      >
-        <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
-          <circle cx="7" cy="5" r="1.5" /><circle cx="13" cy="5" r="1.5" />
-          <circle cx="7" cy="10" r="1.5" /><circle cx="13" cy="10" r="1.5" />
-          <circle cx="7" cy="15" r="1.5" /><circle cx="13" cy="15" r="1.5" />
-        </svg>
-      </button>
-      <span className="flex-1 text-base font-semibold text-gray-700">{menu.name}</span>
-      {!menu.isActive && <span className="text-xs text-gray-400">비활성</span>}
+      <MenuRow
+        menu={menu}
+        pendingAccess={pendingAccess}
+        onChange={onChange}
+        disabled={disabled}
+        dragHandleListeners={listeners}
+        subPerms={subPerms}
+        onSubPermChange={onSubPermChange}
+      />
     </div>
   );
 }
@@ -278,6 +314,64 @@ const SUB_PERM_CODES: Record<string, string> = {
   forceLogout: 'user:force-logout',
   roleAssign:  'user:role-assign',
 };
+
+// ── 서브컴포넌트: 아이콘 선택기 ──────────────────────────────────────────
+
+function IconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [search, setSearch] = useState('');
+
+  const filtered = Object.keys(ADMIN_ICON_MAP).filter(name =>
+    !search || name.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-2">
+      <input
+        value={search}
+        onChange={e => setSearch(e.target.value)}
+        placeholder="아이콘 검색..."
+        className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-base focus:border-blue focus:outline-none"
+      />
+      <div className="rounded-lg border border-gray-200 bg-gray-50">
+      <div className="max-h-[150px] overflow-y-auto p-2">
+        <div className="grid grid-cols-8 gap-1">
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            title="없음"
+            className={`flex flex-col items-center gap-0.5 rounded-md p-1.5 transition-colors hover:bg-gray-100 ${!value ? 'bg-white shadow-sm ring-1 ring-blue/30' : ''}`}
+          >
+            <div className="flex h-[18px] w-[18px] items-center justify-center rounded border border-dashed border-gray-300">
+              <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </div>
+            <span className="text-[8px] text-gray-400">없음</span>
+          </button>
+          {filtered.map(name => {
+            const Icon = ADMIN_ICON_MAP[name];
+            const selected = value === name;
+            return (
+              <button
+                key={name}
+                type="button"
+                onClick={() => onChange(name)}
+                title={name}
+                className={`flex flex-col items-center gap-0.5 rounded-md p-1.5 transition-colors hover:bg-white ${
+                  selected ? 'bg-white shadow-sm ring-1 ring-blue/30' : ''
+                }`}
+              >
+                <Icon width={18} height={18} strokeWidth={2} className={selected ? 'text-blue' : 'text-gray-500'} />
+                <span className={`max-w-full truncate text-[8px] ${selected ? 'text-blue' : 'text-gray-400'}`}>{name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      </div>
+    </div>
+  );
+}
 
 // ── 서브컴포넌트: 메뉴 추가 모달 ───────────────────────────────────────────
 
@@ -329,7 +423,7 @@ function AddMenuModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="w-[520px] max-h-[85vh] flex flex-col rounded-xl bg-white shadow-2xl">
+      <div className="w-[520px] flex flex-col rounded-xl bg-white shadow-2xl">
         {/* 헤더 */}
         <div className="flex items-center justify-between px-6 py-5">
           <h2 className="text-lg font-bold text-gray-900">메뉴 추가</h2>
@@ -343,55 +437,42 @@ function AddMenuModal({
         {error && <p className="mx-6 mb-2 rounded-md bg-red/10 px-3 py-2 text-sm text-red">{error}</p>}
 
         {/* 본문 */}
-        <div className="px-6 py-5 space-y-5">
-          {/* 메뉴명 */}
-          <div>
-            <label className="mb-1.5 block text-base font-semibold text-gray-400">
-              메뉴명 <span className="text-red">*</span>
-            </label>
-            <input
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="메뉴명을 입력하세요"
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-base focus:border-blue focus:outline-none"
-            />
-          </div>
-
-          {/* 경로 */}
-          <div>
-            <label className="mb-1.5 block text-base font-semibold text-gray-400">경로</label>
-            <input
-              value={path}
-              onChange={e => setPath(e.target.value)}
-              placeholder="/path/to/menu"
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-base focus:border-blue focus:outline-none"
-            />
+        <div className="px-6 py-5 space-y-4">
+          {/* 메뉴명 + 경로 수평 */}
+          <div className="flex gap-3">
+            <div className="flex-1">
+              <label className="mb-1.5 block text-sm font-semibold text-gray-400">
+                메뉴명 <span className="text-red">*</span>
+              </label>
+              <input
+                value={name}
+                onChange={e => setName(e.target.value)}
+                placeholder="메뉴명"
+                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-base focus:border-blue focus:outline-none"
+              />
+            </div>
+            <div className="flex-1">
+              <label className="mb-1.5 block text-sm font-semibold text-gray-400">경로</label>
+              <input
+                value={path}
+                onChange={e => setPath(e.target.value)}
+                placeholder="/admin/path"
+                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-base focus:border-blue focus:outline-none"
+              />
+            </div>
           </div>
 
           {/* 아이콘 */}
           <div>
-            <label className="mb-1.5 block text-base font-semibold text-gray-400">아이콘 SVG 경로</label>
-            <div className="flex items-start gap-3">
-              <input
-                value={icon}
-                onChange={e => setIcon(e.target.value)}
-                placeholder='예: <path d="M3 9V6..."/><circle cx="12" cy="12" r="4"/>'
-                className="flex-1 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-base focus:border-blue focus:outline-none"
-              />
-              {icon.trim() && (
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-gray-50">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                    dangerouslySetInnerHTML={{ __html: icon }} />
-                </div>
-              )}
-            </div>
+            <label className="mb-1.5 block text-sm font-semibold text-gray-400">아이콘</label>
+            <IconPicker value={icon} onChange={setIcon} />
           </div>
 
           {/* 상위 메뉴 */}
           <div>
             <label className="mb-1.5 block text-base font-semibold text-gray-400">상위 메뉴</label>
             <div className="rounded-md border border-gray-100 bg-white overflow-hidden">
-              <div className="max-h-[260px] overflow-y-auto">
+              <div className="max-h-[200px] overflow-y-auto">
                 {/* 없음 */}
                 <div className="p-1.5 pb-0">
                   <div
@@ -475,6 +556,43 @@ function AddMenuModal({
             {loading ? '추가 중...' : '확인'}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 서브컴포넌트: 저장 결과 모달 ──────────────────────────────────────────
+
+function SaveResultModal({ ok, msg, onClose }: { ok: boolean; msg: string; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div
+        className="flex w-[320px] animate-fade-up flex-col items-center rounded-2xl bg-white px-8 pb-8 pt-7 shadow-2xl"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="animate-bounce-in">
+          <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+            {ok ? (
+              <>
+                <circle cx="32" cy="32" r="28" fill="#E7F2FD" />
+                <polyline points="20,32 28,41 44,22" stroke="#0062FF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              </>
+            ) : (
+              <>
+                <circle cx="32" cy="32" r="28" fill="#FEE1DF" />
+                <line x1="22" y1="22" x2="42" y2="42" stroke="#EA4335" strokeWidth="3.5" strokeLinecap="round" />
+                <line x1="42" y1="22" x2="22" y2="42" stroke="#EA4335" strokeWidth="3.5" strokeLinecap="round" />
+              </>
+            )}
+          </svg>
+        </div>
+        <span className="mt-4 animate-fade-up text-base font-bold text-gray-800">{msg}</span>
+        <button
+          onClick={onClose}
+          className="mt-6 w-full rounded-xl bg-gray-100 py-3 text-base font-semibold text-gray-600 transition-colors hover:bg-gray-200"
+        >
+          확인
+        </button>
       </div>
     </div>
   );
@@ -836,9 +954,7 @@ const AdminRolesPage = () => {
   const initializedRoleRef = useRef<string | null>(null);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveMsg, setSaveMsg] = useState('');
-  const [menuSaving, setMenuSaving] = useState(false);
-  const [menuSaveMsg, setMenuSaveMsg] = useState('');
+  const [saveResult, setSaveResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [localMenus, setLocalMenus] = useState<MenuTreeItem[]>([]);
   const [addMenuModalOpen, setAddMenuModalOpen] = useState(false);
   const [pendingSubPerms, setPendingSubPerms] = useState<Record<string, boolean>>({
@@ -886,7 +1002,6 @@ const AdminRolesPage = () => {
       const init: Record<number, AccessLevel> = {};
       for (const m of flattenMenus(menus)) init[m.id] = m.access;
       setPendingAccess(init);
-      // sub-perm 초기화: role.permissions에서 코드 존재 여부로 판단
       const rolePerms = roles.find(r => r.id === selectedRoleId)?.permissions ?? [];
       const subInit: Record<string, boolean> = {};
       for (const [key, code] of Object.entries(SUB_PERM_CODES)) {
@@ -906,10 +1021,18 @@ const AdminRolesPage = () => {
     }
   }, [menus, selectedRoleId, roles]);
 
-  // 서버 메뉴 → 로컬 메뉴 동기화
+  // 서버 메뉴 → 로컬 메뉴 동기화 (역할별 menuOrder 적용)
   useEffect(() => {
-    setLocalMenus(menus);
-  }, [menus]);
+    if (!menus.length) return;
+    const role = roles.find(r => r.id === selectedRoleId);
+    const menuOrder = role?.menuOrder;
+    if (menuOrder?.length) {
+      const orderMap = new Map(menuOrder.map((id, i) => [id, i]));
+      setLocalMenus([...menus].sort((a, b) => (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity)));
+    } else {
+      setLocalMenus(menus);
+    }
+  }, [menus, roles, selectedRoleId]);
 
 
   const selectedRole = roles.find(r => r.id === selectedRoleId) ?? null;
@@ -937,54 +1060,34 @@ const AdminRolesPage = () => {
     // DB 저장·사이드바 갱신은 저장 버튼에서 처리
   };
 
-  const handleMenuSave = async () => {
-    setMenuSaving(true);
-    setMenuSaveMsg('');
-    try {
-      const origById = new Map(menus.map(m => [m.id, m]));
-      const orderChanged = localMenus.some((m, i) => m.id !== (menus[i]?.id ?? -1));
-      const patches = localMenus
-        .map((menu, index) => {
-          const orig = origById.get(menu.id);
-          const patch: { sortOrder?: number; name?: string; icon?: string; isActive?: boolean } = {};
-          if (orderChanged) patch.sortOrder = index;
-          if (orig && menu.name !== orig.name) patch.name = menu.name;
-          if (orig && menu.icon != null && menu.icon !== orig.icon) patch.icon = menu.icon;
-          if (orig && menu.isActive !== orig.isActive) patch.isActive = menu.isActive;
-          return Object.keys(patch).length > 0 ? { id: menu.id, patch } : null;
-        })
-        .filter((x): x is { id: number; patch: NonNullable<typeof x>['patch'] } => x !== null);
-
-      if (patches.length > 0) {
-        await Promise.all(patches.map(({ id, patch }) => updateMenuApi(id, patch)));
-        await queryClient.invalidateQueries({ queryKey: ['menus-for-role', selectedRoleId] });
-        queryClient.invalidateQueries({ queryKey: ['admin-menus-me'] });
-      }
-      setMenuSaveMsg('저장되었습니다.');
-      setTimeout(() => setMenuSaveMsg(''), 2000);
-    } catch {
-      setMenuSaveMsg('저장 중 오류가 발생했습니다.');
-    } finally {
-      setMenuSaving(false);
-    }
-  };
-
   const handleSave = async () => {
-    if (!selectedRoleId || !menus.length || isSuper) return;
+    if (!selectedRoleId || !menus.length) return;
     setSaving(true);
-    setSaveMsg('');
     try {
       const permissions = computePermissions(menus, pendingAccess);
       for (const [key, code] of Object.entries(SUB_PERM_CODES)) {
         if (pendingSubPerms[key]) permissions.push(code);
       }
-      await updateRoleApi(selectedRoleId, { permissions: [...new Set(permissions)] });
+
+      const role = roles.find(r => r.id === selectedRoleId);
+      const prevOrder = role?.menuOrder ?? [];
+      const orderChanged = localMenus.some((m, i) => m.id !== (menus[i]?.id ?? -1)) ||
+        localMenus.some((m, i) => m.id !== (prevOrder[i] ?? -1));
+
+      await updateRoleApi(selectedRoleId, {
+        permissions: [...new Set(permissions)],
+        ...(orderChanged ? { menuOrder: localMenus.map(m => m.id) } : {}),
+      });
+
+      if (orderChanged) {
+        queryClient.invalidateQueries({ queryKey: ['admin-menus-me'] });
+      }
+
       initializedRoleRef.current = null;
       await queryClient.invalidateQueries({ queryKey: ['menus-for-role', selectedRoleId] });
-      setSaveMsg('저장되었습니다.');
-      setTimeout(() => setSaveMsg(''), 2000);
+      setSaveResult({ ok: true, msg: '저장되었습니다.' });
     } catch {
-      setSaveMsg('저장 중 오류가 발생했습니다.');
+      setSaveResult({ ok: false, msg: '저장 중 오류가 발생했습니다.' });
     } finally {
       setSaving(false);
     }
@@ -1053,56 +1156,21 @@ const AdminRolesPage = () => {
               </div>
         </div>
 
-        {/* 본문 3열 */}
+        {/* 본문 2열 */}
         <div className="flex gap-5 flex-1 min-h-0">
-
-          {/* 메뉴 설정 */}
-          <div className="flex w-80 shrink-0 flex-col rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-gray-900">메뉴 설정</h2>
-                <p className="mt-0.5 text-sm text-gray-400">모든 역할에 공통 적용</p>
-              </div>
-              <div className="flex items-center gap-2">
-                {menuSaveMsg && (
-                  <span className={`text-xs ${menuSaveMsg.includes('오류') ? 'text-red' : 'text-green'}`}>
-                    {menuSaveMsg}
-                  </span>
-                )}
-                <button onClick={() => setAddMenuModalOpen(true)}
-                  className="rounded-md bg-gray-100 px-4 py-2 text-base font-semibold text-gray-600 hover:bg-gray-200 transition-colors">
-                  메뉴 추가
-                </button>
-                <button onClick={handleMenuSave} disabled={menuSaving}
-                  className={`rounded-md px-4 py-2 text-base font-semibold transition-colors ${
-                    menuSaving ? 'cursor-not-allowed bg-gray-100 text-gray-400' : 'bg-blue text-white hover:opacity-90'
-                  }`}>
-                  {menuSaving ? '저장 중...' : '저장'}
-                </button>
-              </div>
-            </div>
-            <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-              <SortableContext items={localMenus.map(m => m.id)} strategy={verticalListSortingStrategy}>
-                <div className="flex-1 overflow-y-auto space-y-1.5">
-                  {localMenus.map(menu => (
-                    <SortableMenuSettingRow key={menu.id} menu={menu} />
-                  ))}
-                </div>
-              </SortableContext>
-            </DndContext>
-          </div>
 
               {/* 역할별 권한 패널 */}
               <div className="flex w-80 shrink-0 flex-col rounded-2xl border border-gray-100 bg-white p-5 shadow-sm overflow-hidden">
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-lg font-bold text-gray-900">역할별 권한</h2>
                   <div className="flex items-center gap-2">
-                    {saveMsg && (
-                      <span className={`text-sm ${saveMsg.includes('오류') ? 'text-red' : 'text-green'}`}>{saveMsg}</span>
-                    )}
-                    <button onClick={handleSave} disabled={isSuper || saving}
+                    <button onClick={() => setAddMenuModalOpen(true)}
+                      className="rounded-md bg-gray-100 px-4 py-2 text-base font-semibold text-gray-600 hover:bg-gray-200 transition-colors">
+                      메뉴 추가
+                    </button>
+                    <button onClick={handleSave} disabled={saving}
                       className={`rounded-md px-4 py-2 text-base font-semibold transition-colors ${
-                        isSuper || saving
+                        saving
                           ? 'cursor-not-allowed bg-gray-100 text-gray-400'
                           : 'bg-blue text-white hover:opacity-90'
                       }`}>
@@ -1110,19 +1178,23 @@ const AdminRolesPage = () => {
                     </button>
                   </div>
                 </div>
-                <div className="flex-1 overflow-y-auto space-y-1.5">
-                  {localMenus.map(menu => (
-                    <MenuRow
-                      key={menu.id}
-                      menu={menu}
-                      pendingAccess={pendingAccess}
-                      onChange={handleAccessChange}
-                      disabled={isSuper || (menu.code === 'admin-roles' && !isSuper)}
-                      subPerms={menu.code === 'users' ? pendingSubPerms : undefined}
-                      onSubPermChange={menu.code === 'users' ? (key, val) => setPendingSubPerms(prev => ({ ...prev, [key]: val })) : undefined}
-                    />
-                  ))}
-                </div>
+                <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+                  <SortableContext items={localMenus.map(m => m.id)} strategy={verticalListSortingStrategy}>
+                    <div className="flex-1 overflow-y-auto space-y-1.5">
+                      {localMenus.map(menu => (
+                        <SortableMenuRow
+                          key={menu.id}
+                          menu={menu}
+                          pendingAccess={pendingAccess}
+                          onChange={handleAccessChange}
+                          disabled={menu.code === 'admin-roles'}
+                          subPerms={menu.code === 'users' ? pendingSubPerms : undefined}
+                          onSubPermChange={menu.code === 'users' ? (key, val) => setPendingSubPerms(prev => ({ ...prev, [key]: val })) : undefined}
+                        />
+                      ))}
+                    </div>
+                  </SortableContext>
+                </DndContext>
               </div>
 
               {/* 어드민 패널 */}
@@ -1163,8 +1235,7 @@ const AdminRolesPage = () => {
                       <tbody>
                         {adminsForRole.map(admin => {
                           const self = isSelf(admin);
-                          const lastSuper = isLastSuper(admin);
-                          const locked = self || lastSuper;
+                          const locked = self;
                           const inactive = admin.status === 'suspended';
                           return (
                             <tr key={admin.idx} className="border-b border-gray-50 last:border-0 hover:bg-gray-50">
@@ -1210,7 +1281,7 @@ const AdminRolesPage = () => {
                                     <button
                                       onClick={() => handleSetStatus(admin, false)}
                                       disabled={locked}
-                                      title={self ? '내 계정은 바꿀 수 없음' : lastSuper ? '마지막 SUPER_ADMIN' : ''}
+                                      title={self ? '내 계정은 바꿀 수 없음' : ''}
                                       className="rounded-md bg-red/10 px-4 py-2 text-base font-semibold text-red hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
                                     >
                                       비활성화
@@ -1251,6 +1322,13 @@ const AdminRolesPage = () => {
           defaultRoleId={selectedRoleId}
           onClose={() => setAssignModalOpen(false)}
           onRefresh={() => refetchAdmins()}
+        />
+      )}
+      {saveResult && (
+        <SaveResultModal
+          ok={saveResult.ok}
+          msg={saveResult.msg}
+          onClose={() => setSaveResult(null)}
         />
       )}
     </AdminLayout>

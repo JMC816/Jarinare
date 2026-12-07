@@ -5,6 +5,7 @@ export interface AdminRole {
   code: string;
   name: string;
   permissions: string[];
+  menuOrder?: number[];
   createdAt: string;
 }
 
@@ -35,7 +36,7 @@ export const createRoleApi = async (dto: { code: string; name: string; permissio
   return data as AdminRole;
 };
 
-export const updateRoleApi = async (id: string, dto: { name?: string; permissions?: string[] }) => {
+export const updateRoleApi = async (id: string, dto: { name?: string; permissions?: string[]; menuOrder?: number[] }) => {
   const { data } = await backendClient.patch(`/api/admin/roles/${id}`, dto);
   return data as AdminRole;
 };

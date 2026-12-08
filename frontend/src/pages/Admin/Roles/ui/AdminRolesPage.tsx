@@ -912,6 +912,7 @@ const AdminRolesPage = () => {
   const [addMenuModalOpen, setAddMenuModalOpen] = useState(false);
   const [pendingRoleIds, setPendingRoleIds] = useState<Record<number, string>>({});
   const [roleChangeErrors, setRoleChangeErrors] = useState<Record<number, string>>({});
+  const [statusErrors, setStatusErrors] = useState<Record<number, string>>({});
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -1065,11 +1066,15 @@ const AdminRolesPage = () => {
   };
 
   const handleSetStatus = async (admin: AdminAccount, active: boolean) => {
+    setStatusErrors(prev => ({ ...prev, [admin.idx]: '' }));
     try {
       await setAdminStatusApi(admin.idx, active);
       refetchAdmins();
     } catch (e: unknown) {
-      alert((e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? '오류가 발생했습니다.');
+      setStatusErrors(prev => ({
+        ...prev,
+        [admin.idx]: (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? '오류가 발생했습니다.',
+      }));
     }
   };
 
@@ -1247,24 +1252,29 @@ const AdminRolesPage = () => {
                                 {formatDate(admin.lastLoginAt)}
                               </td>
                               <td className="px-4 py-3">
-                                <div className="flex gap-1.5">
-                                  {inactive ? (
-                                    <button
-                                      onClick={() => handleSetStatus(admin, true)}
-                                      disabled={locked}
-                                      className="rounded-md bg-green/10 px-4 py-2 text-base font-semibold text-green hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
-                                    >
-                                      활성화
-                                    </button>
-                                  ) : (
-                                    <button
-                                      onClick={() => handleSetStatus(admin, false)}
-                                      disabled={locked}
-                                      title={self ? '내 계정은 바꿀 수 없음' : ''}
-                                      className="rounded-md bg-red/10 px-4 py-2 text-base font-semibold text-red hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
-                                    >
-                                      비활성화
-                                    </button>
+                                <div className="flex flex-col gap-1">
+                                  <div className="flex gap-1.5">
+                                    {inactive ? (
+                                      <button
+                                        onClick={() => handleSetStatus(admin, true)}
+                                        disabled={locked}
+                                        className="rounded-md bg-green/10 px-4 py-2 text-base font-semibold text-green hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
+                                      >
+                                        활성화
+                                      </button>
+                                    ) : (
+                                      <button
+                                        onClick={() => handleSetStatus(admin, false)}
+                                        disabled={locked}
+                                        title={self ? '내 계정은 바꿀 수 없음' : ''}
+                                        className="rounded-md bg-red/10 px-4 py-2 text-base font-semibold text-red hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
+                                      >
+                                        비활성화
+                                      </button>
+                                    )}
+                                  </div>
+                                  {statusErrors[admin.idx] && (
+                                    <p className="text-xs text-red">{statusErrors[admin.idx]}</p>
                                   )}
                                 </div>
                               </td>

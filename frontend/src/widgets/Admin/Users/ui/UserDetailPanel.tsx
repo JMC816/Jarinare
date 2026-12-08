@@ -99,7 +99,7 @@ const UserDetailPanel = ({ idx }: Props) => {
     resetActions,
   } = useAdminUserActions(idx);
   const canSuspend = useHasPermission('user:suspend');
-  const canAdjustPoint = useHasPermission('users:point');
+  const canAdjustPoint = useHasPermission('point:adjust');
   // 통계 카드 — 각 이력 탭 1페이지 조회의 total 사용 (탭과 캐시 공유)
   const reservations = useUserReservations(idx);
   const boards = useUserBoards(idx);

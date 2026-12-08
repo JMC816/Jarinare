@@ -2,7 +2,7 @@ export type Permission =
   | "dashboard:read"
   | "user:read"
   | "user:suspend"
-  | "users:point"
+  | "point:adjust"
   | "admin:manage"
   | "report:read"
   | "report:resolve"
@@ -21,7 +21,7 @@ export const PERMISSIONS: Permission[] = [
   "dashboard:read",
   "user:read",
   "user:suspend",
-  "users:point",
+  "point:adjust",
   "admin:manage",
   "report:read",
   "report:resolve",

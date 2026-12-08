@@ -29,6 +29,7 @@ export const getMenusForRoleApi = async (roleId: string): Promise<MenuTreeItem[]
 export const createMenuApi = async (dto: {
   name: string;
   path: string;
+  icon?: string;
   parentId?: number | null;
   readPermission?: string;
   managePermission?: string;

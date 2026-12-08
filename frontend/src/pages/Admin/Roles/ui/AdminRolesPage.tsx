@@ -29,9 +29,7 @@ function flattenMenus(items: MenuTreeItem[]): MenuTreeItem[] {
 function computePermissions(menus: MenuTreeItem[], access: Record<number, AccessLevel>): string[] {
   const perms = new Set<string>();
   for (const m of flattenMenus(menus)) {
-    const a = access[m.id] ?? 'none';
-    if ((a === 'read' || a === 'manage') && m.readPermission) perms.add(m.readPermission);
-    if (a === 'manage' && m.managePermission) perms.add(m.managePermission);
+    if ((access[m.id] ?? 'none') !== 'none' && m.readPermission) perms.add(m.readPermission);
   }
   return [...perms];
 }
@@ -134,7 +132,6 @@ function RoleSelect({
 
 function MenuRow({
   menu, pendingAccess, onChange, disabled, depth = 0, dragHandleListeners,
-  subPerms, onSubPermChange,
 }: {
   menu: MenuTreeItem;
   pendingAccess: Record<number, AccessLevel>;
@@ -142,28 +139,23 @@ function MenuRow({
   disabled: boolean;
   depth?: number;
   dragHandleListeners?: React.HTMLAttributes<HTMLElement>;
-  subPerms?: Record<string, boolean>;
-  onSubPermChange?: (key: string, val: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const access = pendingAccess[menu.id] ?? 'none';
-  const isChecked = access !== 'none';
-  const isUsers = menu.code === 'users';
+  const isChecked = (pendingAccess[menu.id] ?? 'none') !== 'none';
   const hasChildren = menu.children.length > 0;
-  const hasAccordion = isUsers || hasChildren;
 
   const handleCheck = () => {
     if (disabled) return;
-    onChange(menu.id, isChecked ? 'none' : (menu.managePermission ? 'manage' : 'read'));
+    onChange(menu.id, isChecked ? 'none' : 'read');
   };
 
   return (
     <div>
       <div
-        onClick={() => hasAccordion && setExpanded(v => !v)}
+        onClick={() => hasChildren && setExpanded(v => !v)}
         className={`flex items-center gap-3 rounded-lg px-3 py-4 bg-gray-50 hover:bg-gray-100
           ${depth > 0 ? 'ml-4 border-l-2 border-gray-100' : ''}
-          ${hasAccordion ? 'cursor-pointer' : ''}`}
+          ${hasChildren ? 'cursor-pointer' : ''}`}
       >
         {dragHandleListeners && depth === 0 ? (
           <span className="shrink-0 text-gray-300" onClick={e => e.stopPropagation()}>
@@ -177,7 +169,7 @@ function MenuRow({
           <span className="w-[14px] shrink-0" />
         )}
 
-        {hasAccordion ? (
+        {hasChildren ? (
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
             className={`shrink-0 transition-transform ${isChecked ? 'text-gray-400' : 'text-gray-300'} ${expanded ? 'rotate-180' : ''}`}>
@@ -193,14 +185,7 @@ function MenuRow({
 
         <span className={`flex-1 font-semibold text-gray-700 ${depth > 0 ? 'text-sm' : 'text-base'}`}>
           {menu.name}
-          {isUsers && isChecked && subPerms && (
-            <span className="ml-1.5 text-sm font-normal text-gray-400">
-              {Object.values(subPerms).filter(Boolean).length + menu.children.filter(c => (pendingAccess[c.id] ?? 'none') !== 'none').length}
-              {' / '}
-              {USERS_SUB_PERMS.length + menu.children.length}
-            </span>
-          )}
-          {!isUsers && hasChildren && isChecked && (
+          {hasChildren && isChecked && (
             <span className="ml-1.5 text-sm font-normal text-gray-400">
               {menu.children.filter(c => (pendingAccess[c.id] ?? 'none') !== 'none').length}/{menu.children.length}
             </span>
@@ -208,41 +193,7 @@ function MenuRow({
         </span>
       </div>
 
-      {isUsers && (
-        <div className={`grid transition-all duration-300 ease-in-out ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
-          <div className="overflow-hidden">
-            <div className="ml-5 mt-0.5 space-y-0.5 pl-3">
-              {USERS_SUB_PERMS.map(item => (
-                <div key={item.key} className="flex items-center gap-3 rounded-lg px-7 py-2 hover:bg-gray-50"
-                  onPointerDown={e => e.stopPropagation()}>
-                  <Checkbox
-                    checked={subPerms?.[item.key] ?? false}
-                    onChange={() => onSubPermChange?.(item.key, !(subPerms?.[item.key] ?? false))}
-                    disabled={disabled}
-                  />
-                  <div>
-                    <p className="text-base font-semibold text-gray-600">{item.label}</p>
-                    {item.desc && <p className="text-sm text-gray-400">{item.desc}</p>}
-                  </div>
-                </div>
-              ))}
-              {menu.children.map(child => (
-                <div key={child.id} className="flex items-center gap-3 rounded-lg px-7 py-2 hover:bg-gray-50"
-                  onPointerDown={e => e.stopPropagation()}>
-                  <Checkbox
-                    checked={(pendingAccess[child.id] ?? 'none') !== 'none'}
-                    onChange={() => onChange(child.id, (pendingAccess[child.id] ?? 'none') !== 'none' ? 'none' : (child.managePermission ? 'manage' : 'read'))}
-                    disabled={disabled}
-                  />
-                  <p className="text-base font-semibold text-gray-600">{child.name}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!isUsers && hasChildren && (
+      {hasChildren && (
         <div className={`grid transition-all duration-300 ease-in-out ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
           <div className="overflow-hidden">
             <div className="mt-0.5 space-y-0.5">
@@ -267,14 +218,12 @@ function MenuRow({
 // ── 서브컴포넌트: 역할별 권한 드래그 행 래퍼 ─────────────────────────────
 
 function SortableMenuRow({
-  menu, pendingAccess, onChange, disabled, subPerms, onSubPermChange,
+  menu, pendingAccess, onChange, disabled,
 }: {
   menu: MenuTreeItem;
   pendingAccess: Record<number, AccessLevel>;
   onChange: (id: number, val: AccessLevel) => void;
   disabled: boolean;
-  subPerms?: Record<string, boolean>;
-  onSubPermChange?: (key: string, val: boolean) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: menu.id });
   return (
@@ -290,30 +239,12 @@ function SortableMenuRow({
         onChange={onChange}
         disabled={disabled}
         dragHandleListeners={listeners}
-        subPerms={subPerms}
-        onSubPermChange={onSubPermChange}
       />
     </div>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-
-const USERS_SUB_PERMS = [
-  { key: 'view',        label: '조회',            desc: '목록·상세·이력보기' },
-  { key: 'privateInfo', label: '개인정보 원문보기', desc: '볼 때마다 감사 로그에 기록' },
-  { key: 'suspend',     label: '정지·해제',        desc: undefined },
-  { key: 'forceLogout', label: '강제 로그아웃',    desc: undefined },
-  { key: 'roleAssign',  label: '역할 부여',        desc: undefined },
-];
-
-const SUB_PERM_CODES: Record<string, string> = {
-  view:        'user:read',
-  privateInfo: 'user:private-info',
-  suspend:     'user:suspend',
-  forceLogout: 'user:force-logout',
-  roleAssign:  'user:role-assign',
-};
 
 // ── 서브컴포넌트: 아이콘 선택기 ──────────────────────────────────────────
 
@@ -957,9 +888,6 @@ const AdminRolesPage = () => {
   const [saveResult, setSaveResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [localMenus, setLocalMenus] = useState<MenuTreeItem[]>([]);
   const [addMenuModalOpen, setAddMenuModalOpen] = useState(false);
-  const [pendingSubPerms, setPendingSubPerms] = useState<Record<string, boolean>>({
-    view: false, privateInfo: false, suspend: false, forceLogout: false, roleAssign: false,
-  });
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -1002,12 +930,6 @@ const AdminRolesPage = () => {
       const init: Record<number, AccessLevel> = {};
       for (const m of flattenMenus(menus)) init[m.id] = m.access;
       setPendingAccess(init);
-      const rolePerms = roles.find(r => r.id === selectedRoleId)?.permissions ?? [];
-      const subInit: Record<string, boolean> = {};
-      for (const [key, code] of Object.entries(SUB_PERM_CODES)) {
-        subInit[key] = rolePerms.includes(code);
-      }
-      setPendingSubPerms(subInit);
     } else {
       // 같은 역할에서 menus 재요청(윈도우 포커스·드래그 등): 기존 체크 보존, 신규 메뉴만 추가
       setPendingAccess(prev => {
@@ -1064,9 +986,6 @@ const AdminRolesPage = () => {
     setSaving(true);
     try {
       const permissions = computePermissions(menus, pendingAccess);
-      for (const [key, code] of Object.entries(SUB_PERM_CODES)) {
-        if (pendingSubPerms[key]) permissions.push(code);
-      }
 
       const role = roles.find(r => r.id === selectedRoleId);
       const prevOrder = role?.menuOrder ?? [];
@@ -1185,8 +1104,6 @@ const AdminRolesPage = () => {
                           pendingAccess={pendingAccess}
                           onChange={handleAccessChange}
                           disabled={menu.code === 'admin-roles'}
-                          subPerms={menu.code === 'users' ? pendingSubPerms : undefined}
-                          onSubPermChange={menu.code === 'users' ? (key, val) => setPendingSubPerms(prev => ({ ...prev, [key]: val })) : undefined}
                         />
                       ))}
                     </div>

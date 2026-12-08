@@ -910,6 +910,8 @@ const AdminRolesPage = () => {
   const [saveResult, setSaveResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [localMenus, setLocalMenus] = useState<MenuTreeItem[]>([]);
   const [addMenuModalOpen, setAddMenuModalOpen] = useState(false);
+  const [pendingRoleIds, setPendingRoleIds] = useState<Record<number, string>>({});
+  const [roleChangeErrors, setRoleChangeErrors] = useState<Record<number, string>>({});
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -1049,11 +1051,16 @@ const AdminRolesPage = () => {
   };
 
   const handleRoleChange = async (admin: AdminAccount, newRoleId: string) => {
+    setRoleChangeErrors(prev => ({ ...prev, [admin.idx]: '' }));
     try {
       await updateAdminRoleApi(admin.idx, Number(newRoleId));
+      setPendingRoleIds(prev => { const n = { ...prev }; delete n[admin.idx]; return n; });
       refetchAdmins();
     } catch (e: unknown) {
-      alert((e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? '오류가 발생했습니다.');
+      setRoleChangeErrors(prev => ({
+        ...prev,
+        [admin.idx]: (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? '오류가 발생했습니다.',
+      }));
     }
   };
 
@@ -1197,12 +1204,33 @@ const AdminRolesPage = () => {
                                 </div>
                               </td>
                               <td className="px-4 py-3">
-                                <RoleSelect
-                                  value={admin.role?.id ?? ''}
-                                  roles={roles}
-                                  onChange={id => handleRoleChange(admin, id)}
-                                  disabled={locked}
-                                />
+                                {(() => {
+                                  const pendingId = pendingRoleIds[admin.idx] ?? admin.role?.id ?? '';
+                                  const changed = pendingId !== (admin.role?.id ?? '');
+                                  return (
+                                    <div className="flex flex-col gap-1">
+                                      <div className="flex items-center gap-2">
+                                        <RoleSelect
+                                          value={pendingId}
+                                          roles={roles}
+                                          onChange={id => setPendingRoleIds(prev => ({ ...prev, [admin.idx]: id }))}
+                                          disabled={locked}
+                                        />
+                                        {changed && (
+                                          <button
+                                            onClick={() => handleRoleChange(admin, pendingId)}
+                                            className="shrink-0 rounded-md bg-blue px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 whitespace-nowrap"
+                                          >
+                                            역할 변경
+                                          </button>
+                                        )}
+                                      </div>
+                                      {roleChangeErrors[admin.idx] && (
+                                        <p className="text-xs text-red">{roleChangeErrors[admin.idx]}</p>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
                               </td>
                               <td className="px-4 py-3">
                                 {inactive ? (

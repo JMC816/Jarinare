@@ -15,7 +15,7 @@ import {
   type AdminRole, type AdminAccount,
 } from '@/features/Admin/Roles/api/adminRolesApi';
 import {
-  getMenusForRoleApi, updateMenuApi, createMenuApi, type MenuTreeItem, type AccessLevel,
+  getMenusForRoleApi, createMenuApi, type MenuTreeItem, type AccessLevel,
 } from '@/features/Admin/Roles/api/adminMenusApi';
 import { ADMIN_ICON_MAP } from '@/shared/constants/adminIcons';
 
@@ -1036,7 +1036,6 @@ const AdminRolesPage = () => {
 
 
   const selectedRole = roles.find(r => r.id === selectedRoleId) ?? null;
-  const isSuper = selectedRole?.code === 'SUPER_ADMIN';
   const adminsForRole = allAdmins.filter(a => a.role?.code === selectedRole?.code);
 
   // 페이지 이탈 시 사이드바 실제 메뉴로 복원
@@ -1113,8 +1112,6 @@ const AdminRolesPage = () => {
 
 
   const isSelf = (admin: AdminAccount) => String(admin.idx) === String(currentUser?.idx);
-  const isLastSuper = (admin: AdminAccount) =>
-    admin.role?.code === 'SUPER_ADMIN' && allAdmins.filter(a => a.role?.code === 'SUPER_ADMIN').length <= 1;
 
   return (
     <AdminLayout>

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsArray, IsBoolean, IsEmail, IsInt, IsOptional, IsString, MinLength } from "class-validator";
+import { IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, MinLength } from "class-validator";
 import { Type } from "class-transformer";
+import { PERMISSIONS } from "../../auth/permission.types";
 
 export class CreateRoleDto {
   @ApiProperty({ example: "CS" })
@@ -15,7 +16,7 @@ export class CreateRoleDto {
 
   @ApiProperty({ example: ["user:read", "report:read"] })
   @IsArray()
-  @IsString({ each: true })
+  @IsIn(PERMISSIONS, { each: true })
   permissions!: string[];
 }
 
@@ -29,7 +30,7 @@ export class UpdateRoleDto {
   @ApiPropertyOptional({ example: ["user:read", "report:read", "report:resolve"] })
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
+  @IsIn(PERMISSIONS, { each: true })
   permissions?: string[];
 
   @ApiPropertyOptional({ example: [1, 3, 2, 5], description: "최상위 메뉴 ID 순서 배열 (역할별)" })

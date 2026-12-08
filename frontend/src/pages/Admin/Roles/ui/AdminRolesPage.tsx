@@ -985,15 +985,26 @@ const AdminRolesPage = () => {
     if (!selectedRoleId || !menus.length) return;
     setSaving(true);
     try {
-      const permissions = computePermissions(menus, pendingAccess);
+      // 이 화면이 관리하는 메뉴 readPermission 목록
+      const allMenuReadPerms = new Set(
+        flattenMenus(menus).map(m => m.readPermission).filter(Boolean) as string[]
+      );
 
       const role = roles.find(r => r.id === selectedRoleId);
+
+      // 메뉴 read 권한만 제외한 기존 권한 (관리 기능 등) 보존
+      const otherPerms = (role?.permissions ?? []).filter(p => !allMenuReadPerms.has(p));
+
+      // 체크된 메뉴 read 권한
+      const checkedReadPerms = computePermissions(menus, pendingAccess);
+
+      const permissions = [...new Set([...otherPerms, ...checkedReadPerms])];
       const prevOrder = role?.menuOrder ?? [];
       const orderChanged = localMenus.some((m, i) => m.id !== (menus[i]?.id ?? -1)) ||
         localMenus.some((m, i) => m.id !== (prevOrder[i] ?? -1));
 
       await updateRoleApi(selectedRoleId, {
-        permissions: [...new Set(permissions)],
+        permissions,
         ...(orderChanged ? { menuOrder: localMenus.map(m => m.id) } : {}),
       });
 

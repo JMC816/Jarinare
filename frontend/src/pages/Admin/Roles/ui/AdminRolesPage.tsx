@@ -1108,7 +1108,7 @@ const AdminRolesPage = () => {
                         : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                     }`}>
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue text-base font-bold text-white">
-                      {allAdmins.find(a => a.role?.code === role.code)?.name[0] ?? role.name[0]}
+                      {role.name[0]}
                     </div>
                     <div className="flex flex-col items-start">
                       <span className="text-base font-semibold leading-tight">{role.name}</span>

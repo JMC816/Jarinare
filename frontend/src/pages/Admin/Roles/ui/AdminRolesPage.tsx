@@ -19,6 +19,22 @@ import {
 } from '@/features/Admin/Roles/api/adminMenusApi';
 import { ADMIN_ICON_MAP } from '@/shared/constants/adminIcons';
 
+// ── 상수 ─────────────────────────────────────────────────────────────────────
+
+const ADMIN_PATHS: { path: string; label: string }[] = [
+  { path: '/admin/dashboard',     label: '대시보드' },
+  { path: '/admin/users',         label: '회원' },
+  { path: '/admin/reports',       label: '신고' },
+  { path: '/admin/reservations',  label: '예매·좌석' },
+  { path: '/admin/board',         label: '게시판·콘텐츠' },
+  { path: '/admin/membership',    label: '멤버십' },
+  { path: '/admin/card-discount', label: '카드 할인' },
+  { path: '/admin/notifications', label: '알림 발송' },
+  { path: '/admin/scheduler',     label: '스케줄러' },
+  { path: '/admin/audit',         label: '활동 로그' },
+  { path: '/admin/roles',         label: '권한 관리' },
+];
+
 // ── 유틸 ─────────────────────────────────────────────────────────────────────
 
 function flattenMenus(items: MenuTreeItem[]): MenuTreeItem[] {
@@ -384,12 +400,18 @@ function AddMenuModal({
             </div>
             <div className="flex-1">
               <label className="mb-1.5 block text-sm font-semibold text-gray-400">경로</label>
-              <input
+              <select
                 value={path}
                 onChange={e => setPath(e.target.value)}
-                placeholder="/admin/path"
                 className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-base focus:border-blue focus:outline-none"
-              />
+              >
+                <option value="">선택 안 함</option>
+                {ADMIN_PATHS
+                  .filter(p => !flattenMenus(menus).some(m => m.path === p.path))
+                  .map(({ path: p, label }) => (
+                    <option key={p} value={p}>{label} ({p})</option>
+                  ))}
+              </select>
             </div>
           </div>
 

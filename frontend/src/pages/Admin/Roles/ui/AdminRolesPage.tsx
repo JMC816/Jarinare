@@ -504,7 +504,7 @@ function AddMenuModal({
             className="rounded-md bg-gray-100 px-5 py-2.5 text-base font-semibold text-gray-600 hover:bg-gray-200">
             취소
           </button>
-          <button onClick={handleConfirm} disabled={!name.trim() || loading}
+          <button onClick={handleConfirm} disabled={!name.trim() || !path || loading}
             className="rounded-md bg-blue px-5 py-2.5 text-base font-semibold text-white hover:opacity-90 disabled:opacity-50">
             {loading ? '추가 중...' : '확인'}
           </button>

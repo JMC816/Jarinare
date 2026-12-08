@@ -1013,7 +1013,10 @@ const AdminRolesPage = () => {
       }
 
       initializedRoleRef.current = null;
-      await queryClient.invalidateQueries({ queryKey: ['menus-for-role', selectedRoleId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['menus-for-role', selectedRoleId] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-roles'] }),
+      ]);
       setSaveResult({ ok: true, msg: '저장되었습니다.' });
     } catch {
       setSaveResult({ ok: false, msg: '저장 중 오류가 발생했습니다.' });

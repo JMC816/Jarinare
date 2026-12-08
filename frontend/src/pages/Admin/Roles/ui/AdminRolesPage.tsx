@@ -958,6 +958,7 @@ const AdminRolesPage = () => {
 
 
   const selectedRole = roles.find(r => r.id === selectedRoleId) ?? null;
+  const isSuper = selectedRole?.code === 'SUPER_ADMIN';
   const adminsForRole = allAdmins.filter(a => a.role?.code === selectedRole?.code);
 
   // 페이지 이탈 시 사이드바 실제 메뉴로 복원
@@ -1004,7 +1005,7 @@ const AdminRolesPage = () => {
         localMenus.some((m, i) => m.id !== (prevOrder[i] ?? -1));
 
       await updateRoleApi(selectedRoleId, {
-        permissions,
+        ...(!isSuper ? { permissions } : {}),
         ...(orderChanged ? { menuOrder: localMenus.map(m => m.id) } : {}),
       });
 
@@ -1117,7 +1118,7 @@ const AdminRolesPage = () => {
                           menu={menu}
                           pendingAccess={pendingAccess}
                           onChange={handleAccessChange}
-                          disabled={menu.code === 'admin-roles'}
+                          disabled={menu.code === 'admin-roles' || isSuper}
                         />
                       ))}
                     </div>

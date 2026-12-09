@@ -25,7 +25,7 @@ import {
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 
-  @Permissions("admin:manage")
+  @Permissions("audit:read")
   @Get()
   @ApiOperation({
     summary: "어드민 활동 로그 목록",
@@ -36,7 +36,7 @@ export class AuditController {
     return this.auditService.list(query);
   }
 
-  @Permissions("admin:manage")
+  @Permissions("audit:read")
   @Get(":id")
   @ApiOperation({ summary: "어드민 활동 로그 상세 (변경 전·후 값 포함)" })
   @ApiOkResponse({ type: AuditLogDetailDto })

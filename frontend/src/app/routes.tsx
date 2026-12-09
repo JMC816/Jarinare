@@ -77,7 +77,7 @@ const Router = () => {
           <Route path="/admin/card-discount" element={<AdminGuard permission="discount:read"><AdminCardDiscountPage /></AdminGuard>} />
           <Route path="/admin/notifications" element={<AdminGuard permission="notification:send"><AdminNotificationsPage /></AdminGuard>} />
           <Route path="/admin/scheduler" element={<AdminGuard permission="scheduler:read"><AdminSchedulerPage /></AdminGuard>} />
-          <Route path="/admin/audit" element={<AdminGuard permission="admin:manage"><AdminAuditPage /></AdminGuard>} />
+          <Route path="/admin/audit" element={<AdminGuard permission="audit:read"><AdminAuditPage /></AdminGuard>} />
           <Route path="/admin/roles" element={<AdminGuard permission="admin:manage"><AdminRolesPage /></AdminGuard>} />
           <Route path="/auth/login" element={<LoginPage />} />
           <Route path="/auth/signup" element={<SignUpPage />} />

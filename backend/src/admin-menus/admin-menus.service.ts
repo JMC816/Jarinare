@@ -34,8 +34,12 @@ export class AdminMenusService {
     managePermission: string | null,
     permissions: string[],
   ): AccessLevel {
+    if (readPermission !== null) {
+      // readPermission 이 있는 메뉴: 조회 권한 하나로만 보임 여부 결정
+      return permissions.includes(readPermission) ? "read" : "none";
+    }
+    // readPermission 이 없는 메뉴(board, notifications 등): managePermission 으로 판단
     if (managePermission && permissions.includes(managePermission)) return "manage";
-    if (readPermission && permissions.includes(readPermission)) return "read";
     return "none";
   }
 

@@ -11,9 +11,11 @@ export type Permission =
   | "membership:manage"
   | "discount:read"
   | "discount:manage"
+  | "board:read"
   | "board:manage"
   | "reservation:read"
   | "reservation:manage"
+  | "notification:read"
   | "notification:send"
   | "scheduler:read"
   | "scheduler:run";
@@ -31,9 +33,11 @@ export const PERMISSIONS: Permission[] = [
   "membership:manage",
   "discount:read",
   "discount:manage",
+  "board:read",
   "board:manage",
   "reservation:read",
   "reservation:manage",
+  "notification:read",
   "notification:send",
   "scheduler:read",
   "scheduler:run",

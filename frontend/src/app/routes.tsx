@@ -72,10 +72,10 @@ const Router = () => {
           <Route path="/admin/users" element={<AdminGuard permission="user:read"><AdminUsersPage /></AdminGuard>} />
           <Route path="/admin/reports" element={<AdminGuard permission="report:read"><AdminReportsPage /></AdminGuard>} />
           <Route path="/admin/reservations" element={<AdminGuard permission="reservation:read"><AdminReservationsPage /></AdminGuard>} />
-          <Route path="/admin/board" element={<AdminGuard permission="board:manage"><AdminBoardPage /></AdminGuard>} />
+          <Route path="/admin/board" element={<AdminGuard permission="board:read"><AdminBoardPage /></AdminGuard>} />
           <Route path="/admin/membership" element={<AdminGuard permission="membership:read"><AdminMembershipPage /></AdminGuard>} />
           <Route path="/admin/card-discount" element={<AdminGuard permission="discount:read"><AdminCardDiscountPage /></AdminGuard>} />
-          <Route path="/admin/notifications" element={<AdminGuard permission="notification:send"><AdminNotificationsPage /></AdminGuard>} />
+          <Route path="/admin/notifications" element={<AdminGuard permission="notification:read"><AdminNotificationsPage /></AdminGuard>} />
           <Route path="/admin/scheduler" element={<AdminGuard permission="scheduler:read"><AdminSchedulerPage /></AdminGuard>} />
           <Route path="/admin/audit" element={<AdminGuard permission="audit:read"><AdminAuditPage /></AdminGuard>} />
           <Route path="/admin/roles" element={<AdminGuard permission="admin:manage"><AdminRolesPage /></AdminGuard>} />

@@ -7,9 +7,9 @@ import type { RolePermissionsService } from "../../role-permissions/role-permiss
 const TEST_PERMISSIONS: Record<string, string[]> = {
   user: [],
   CS: ["dashboard:read", "user:read", "report:read", "report:resolve", "reservation:read"],
-  MARKETER: ["dashboard:read", "membership:manage", "discount:manage", "board:manage", "notification:send"],
-  OPERATOR: ["dashboard:read", "user:read", "user:suspend", "report:read", "report:resolve", "board:manage", "reservation:read", "reservation:manage", "scheduler:read", "scheduler:run"],
-  SUPER_ADMIN: ["dashboard:read", "user:read", "user:suspend", "point:adjust", "admin:manage", "audit:read", "report:read", "report:resolve", "membership:read", "membership:manage", "discount:read", "discount:manage", "board:manage", "reservation:read", "reservation:manage", "notification:send", "scheduler:read", "scheduler:run"],
+  MARKETER: ["dashboard:read", "membership:manage", "discount:manage", "board:read", "board:manage", "notification:read", "notification:send"],
+  OPERATOR: ["dashboard:read", "user:read", "user:suspend", "report:read", "report:resolve", "board:read", "board:manage", "reservation:read", "reservation:manage", "scheduler:read", "scheduler:run"],
+  SUPER_ADMIN: ["dashboard:read", "user:read", "user:suspend", "point:adjust", "admin:manage", "audit:read", "report:read", "report:resolve", "membership:read", "membership:manage", "discount:read", "discount:manage", "board:read", "board:manage", "reservation:read", "reservation:manage", "notification:read", "notification:send", "scheduler:read", "scheduler:run"],
 };
 
 function mockContext(user: AuthUser | undefined): ExecutionContext {

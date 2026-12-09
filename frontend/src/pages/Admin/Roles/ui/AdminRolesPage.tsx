@@ -910,9 +910,9 @@ const AdminRolesPage = () => {
   const [saveResult, setSaveResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [localMenus, setLocalMenus] = useState<MenuTreeItem[]>([]);
   const [addMenuModalOpen, setAddMenuModalOpen] = useState(false);
-  const [pendingRoleIds, setPendingRoleIds] = useState<Record<number, string>>({});
-  const [roleChangeErrors, setRoleChangeErrors] = useState<Record<number, string>>({});
-  const [statusErrors, setStatusErrors] = useState<Record<number, string>>({});
+  const [pendingRoleIds, setPendingRoleIds] = useState<Record<string, string>>({});
+  const [roleChangeErrors, setRoleChangeErrors] = useState<Record<string, string>>({});
+  const [statusErrors, setStatusErrors] = useState<Record<string, string>>({});
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 

@@ -402,8 +402,8 @@ describe("회원별 이력 API — 권한·파라미터", () => {
 
   it("전체 조회 API 의 권한은 그대로 유지한다", () => {
     expect(permissionsOf(AdminBoardController.prototype.listBoards)).toEqual(["board:manage"]);
-    expect(permissionsOf(AuditController.prototype.list)).toEqual(["admin:manage"]);
-    expect(permissionsOf(AuditController.prototype.get)).toEqual(["admin:manage"]);
+    expect(permissionsOf(AuditController.prototype.list)).toEqual(["audit:read"]);
+    expect(permissionsOf(AuditController.prototype.get)).toEqual(["audit:read"]);
   });
 
   it.each(["authorIdx", "targetId", "targetType", "actor", "limit"])(

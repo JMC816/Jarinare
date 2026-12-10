@@ -966,7 +966,7 @@ const AdminRolesPage = () => {
         return changed ? updated : prev;
       });
     }
-  }, [menus, selectedRoleId, roles]);
+  }, [menus, selectedRoleId]);
 
   // 서버 메뉴 → 로컬 메뉴 동기화 (역할별 menuOrder 적용)
   useEffect(() => {

@@ -26,18 +26,6 @@ export const getMenusForRoleApi = async (roleId: string): Promise<MenuTreeItem[]
   return data;
 };
 
-export const createMenuApi = async (dto: {
-  name: string;
-  path: string;
-  icon?: string;
-  parentId?: number | null;
-  readPermission?: string;
-  managePermission?: string;
-}): Promise<MenuTreeItem> => {
-  const { data } = await backendClient.post('/api/admin/menus', dto);
-  return data;
-};
-
 export const updateMenuApi = async (
   id: number,
   dto: { name?: string; icon?: string; sortOrder?: number; isActive?: boolean },

@@ -15,25 +15,8 @@ import {
   type AdminRole, type AdminAccount,
 } from '@/features/Admin/Roles/api/adminRolesApi';
 import {
-  getMenusForRoleApi, createMenuApi, type MenuTreeItem, type AccessLevel,
+  getMenusForRoleApi, type MenuTreeItem, type AccessLevel,
 } from '@/features/Admin/Roles/api/adminMenusApi';
-import { ADMIN_ICON_MAP } from '@/shared/constants/adminIcons';
-
-// ── 상수 ─────────────────────────────────────────────────────────────────────
-
-const ADMIN_PATHS: { path: string; label: string }[] = [
-  { path: '/admin/dashboard',     label: '대시보드' },
-  { path: '/admin/users',         label: '회원' },
-  { path: '/admin/reports',       label: '신고' },
-  { path: '/admin/reservations',  label: '예매·좌석' },
-  { path: '/admin/board',         label: '게시판·콘텐츠' },
-  { path: '/admin/membership',    label: '멤버십' },
-  { path: '/admin/card-discount', label: '카드 할인' },
-  { path: '/admin/notifications', label: '알림 발송' },
-  { path: '/admin/scheduler',     label: '스케줄러' },
-  { path: '/admin/audit',         label: '활동 로그' },
-  { path: '/admin/roles',         label: '권한 관리' },
-];
 
 // ── 유틸 ─────────────────────────────────────────────────────────────────────
 
@@ -261,258 +244,6 @@ function SortableMenuRow({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-
-// ── 서브컴포넌트: 아이콘 선택기 ──────────────────────────────────────────
-
-function IconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [search, setSearch] = useState('');
-
-  const filtered = Object.keys(ADMIN_ICON_MAP).filter(name =>
-    !search || name.toLowerCase().includes(search.toLowerCase())
-  );
-
-  return (
-    <div className="space-y-2">
-      <input
-        value={search}
-        onChange={e => setSearch(e.target.value)}
-        placeholder="아이콘 검색..."
-        className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-base focus:border-blue focus:outline-none"
-      />
-      <div className="rounded-lg border border-gray-200 bg-gray-50">
-      <div className="max-h-[150px] overflow-y-auto p-2">
-        <div className="grid grid-cols-8 gap-1">
-          <button
-            type="button"
-            onClick={() => onChange('')}
-            title="없음"
-            className={`flex flex-col items-center gap-0.5 rounded-md p-1.5 transition-colors hover:bg-gray-100 ${!value ? 'bg-white shadow-sm ring-1 ring-blue/30' : ''}`}
-          >
-            <div className="flex h-[18px] w-[18px] items-center justify-center rounded border border-dashed border-gray-300">
-              <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </div>
-            <span className="text-[8px] text-gray-400">없음</span>
-          </button>
-          {filtered.map(name => {
-            const Icon = ADMIN_ICON_MAP[name];
-            const selected = value === name;
-            return (
-              <button
-                key={name}
-                type="button"
-                onClick={() => onChange(name)}
-                title={name}
-                className={`flex flex-col items-center gap-0.5 rounded-md p-1.5 transition-colors hover:bg-white ${
-                  selected ? 'bg-white shadow-sm ring-1 ring-blue/30' : ''
-                }`}
-              >
-                <Icon width={18} height={18} strokeWidth={2} className={selected ? 'text-blue' : 'text-gray-500'} />
-                <span className={`max-w-full truncate text-[8px] ${selected ? 'text-blue' : 'text-gray-400'}`}>{name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      </div>
-    </div>
-  );
-}
-
-// ── 서브컴포넌트: 메뉴 추가 모달 ───────────────────────────────────────────
-
-function AddMenuModal({
-  menus,
-  onClose,
-  onRefresh,
-}: {
-  menus: MenuTreeItem[];
-  onClose: () => void;
-  onRefresh: () => void;
-}) {
-  const [name, setName] = useState('');
-  const [path, setPath] = useState('');
-  const [icon, setIcon] = useState('');
-  const [selectedParentId, setSelectedParentId] = useState<number | null>(null);
-  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-
-  const toggleExpand = (id: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setExpandedIds(prev => {
-      const s = new Set(prev);
-      s.has(id) ? s.delete(id) : s.add(id);
-      return s;
-    });
-  };
-
-  const handleConfirm = async () => {
-    if (!name.trim()) return;
-    setLoading(true);
-    setError('');
-    try {
-      await createMenuApi({
-        name: name.trim(),
-        path: path.trim(),
-        ...(icon.trim() && { icon: icon.trim() }),
-        ...(selectedParentId !== null && { parentId: selectedParentId }),
-      });
-      onRefresh();
-      onClose();
-    } catch (e: unknown) {
-      setError((e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? '오류가 발생했습니다.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="w-[520px] flex flex-col rounded-xl bg-white shadow-2xl">
-        {/* 헤더 */}
-        <div className="flex items-center justify-between px-6 py-5">
-          <h2 className="text-lg font-bold text-gray-900">메뉴 추가</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-
-        {error && <p className="mx-6 mb-2 rounded-md bg-red/10 px-3 py-2 text-sm text-red">{error}</p>}
-
-        {/* 본문 */}
-        <div className="px-6 py-5 space-y-4">
-          {/* 메뉴명 + 경로 수평 */}
-          <div className="flex gap-3">
-            <div className="flex-1">
-              <label className="mb-1.5 block text-sm font-semibold text-gray-400">
-                메뉴명 <span className="text-red">*</span>
-              </label>
-              <input
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="메뉴명"
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-base focus:border-blue focus:outline-none"
-              />
-            </div>
-            <div className="flex-1">
-              <label className="mb-1.5 block text-sm font-semibold text-gray-400">경로</label>
-              <select
-                value={path}
-                onChange={e => setPath(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-base focus:border-blue focus:outline-none"
-              >
-                <option value="">선택 안 함</option>
-                {ADMIN_PATHS
-                  .filter(p => !flattenMenus(menus).some(m => m.path === p.path))
-                  .map(({ path: p, label }) => (
-                    <option key={p} value={p}>{label} ({p})</option>
-                  ))}
-              </select>
-            </div>
-          </div>
-
-          {/* 아이콘 */}
-          <div>
-            <label className="mb-1.5 block text-sm font-semibold text-gray-400">아이콘</label>
-            <IconPicker value={icon} onChange={setIcon} />
-          </div>
-
-          {/* 상위 메뉴 */}
-          <div>
-            <label className="mb-1.5 block text-base font-semibold text-gray-400">상위 메뉴</label>
-            <div className="rounded-md border border-gray-100 bg-white overflow-hidden">
-              <div className="max-h-[200px] overflow-y-auto">
-                {/* 없음 */}
-                <div className="p-1.5 pb-0">
-                  <div
-                    onClick={() => setSelectedParentId(null)}
-                    className={`flex items-center gap-2 rounded-md px-4 py-2.5 cursor-pointer transition-colors ${
-                      selectedParentId === null ? 'bg-lightBlue' : 'hover:bg-gray-50'
-                    }`}
-                  >
-                    <span className="w-3 shrink-0" />
-                    <span className={`text-base font-semibold ${selectedParentId === null ? 'text-blue' : 'text-gray-500'}`}>
-                      없음 (최상위 메뉴)
-                    </span>
-                  </div>
-                </div>
-                {/* 메뉴 목록 */}
-                <div className="p-1.5 space-y-0.5">
-                  {menus.map(m => {
-                    const hasChildren = m.children.length > 0;
-                    const isSelected = selectedParentId === m.id;
-                    return (
-                      <div key={m.id}>
-                        <div
-                          onClick={() => {
-                            setSelectedParentId(m.id);
-                            if (hasChildren) toggleExpand(m.id, { stopPropagation: () => {} } as React.MouseEvent);
-                          }}
-                          className={`flex items-center gap-2 rounded-md px-4 py-2.5 cursor-pointer transition-colors ${
-                            isSelected ? 'bg-lightBlue' : 'hover:bg-gray-50'
-                          }`}
-                        >
-                          {hasChildren ? (
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-                              className={`shrink-0 transition-transform ${isSelected ? 'text-blue' : 'text-gray-400'} ${expandedIds.has(m.id) ? 'rotate-180' : ''}`}>
-                              <polyline points="6 9 12 15 18 9" />
-                            </svg>
-                          ) : (
-                            <span className="w-3 shrink-0" />
-                          )}
-                          <span className={`text-base font-semibold ${isSelected ? 'text-blue' : 'text-gray-700'}`}>
-                            {m.name}
-                          </span>
-                        </div>
-                        {hasChildren && (
-                          <div className={`grid transition-all duration-200 ease-in-out ${expandedIds.has(m.id) ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
-                            <div className="overflow-hidden">
-                              <div className="ml-4 mt-0.5 space-y-0.5">
-                                {m.children.map(child => (
-                                  <div
-                                    key={child.id}
-                                    onClick={e => { e.stopPropagation(); setSelectedParentId(child.id); }}
-                                    className={`flex items-center gap-2 rounded-md px-4 py-2 cursor-pointer transition-colors ${
-                                      selectedParentId === child.id ? 'bg-lightBlue' : 'hover:bg-gray-50'
-                                    }`}
-                                  >
-                                    <span className={`text-sm font-semibold ${selectedParentId === child.id ? 'text-blue' : 'text-gray-600'}`}>
-                                      {child.name}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 버튼 */}
-        <div className="flex justify-end gap-2 px-6 py-4">
-          <button onClick={onClose}
-            className="rounded-md bg-gray-100 px-5 py-2.5 text-base font-semibold text-gray-600 hover:bg-gray-200">
-            취소
-          </button>
-          <button onClick={handleConfirm} disabled={!name.trim() || !path || loading}
-            className="rounded-md bg-blue px-5 py-2.5 text-base font-semibold text-white hover:opacity-90 disabled:opacity-50">
-            {loading ? '추가 중...' : '확인'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ── 서브컴포넌트: 저장 결과 모달 ──────────────────────────────────────────
 
@@ -909,7 +640,6 @@ const AdminRolesPage = () => {
   const [saving, setSaving] = useState(false);
   const [saveResult, setSaveResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [localMenus, setLocalMenus] = useState<MenuTreeItem[]>([]);
-  const [addMenuModalOpen, setAddMenuModalOpen] = useState(false);
   const [pendingRoleIds, setPendingRoleIds] = useState<Record<string, string>>({});
   const [roleChangeErrors, setRoleChangeErrors] = useState<Record<string, string>>({});
   const [statusErrors, setStatusErrors] = useState<Record<string, string>>({});
@@ -1128,20 +858,14 @@ const AdminRolesPage = () => {
               <div className="flex w-80 shrink-0 flex-col rounded-2xl border border-gray-100 bg-white p-5 shadow-sm overflow-hidden">
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-lg font-bold text-gray-900">역할별 권한</h2>
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => setAddMenuModalOpen(true)}
-                      className="rounded-md bg-gray-100 px-4 py-2 text-base font-semibold text-gray-600 hover:bg-gray-200 transition-colors">
-                      메뉴 추가
-                    </button>
-                    <button onClick={handleSave} disabled={saving}
-                      className={`rounded-md px-4 py-2 text-base font-semibold transition-colors ${
-                        saving
-                          ? 'cursor-not-allowed bg-gray-100 text-gray-400'
-                          : 'bg-blue text-white hover:opacity-90'
-                      }`}>
-                      {saving ? '저장 중...' : '저장'}
-                    </button>
-                  </div>
+                  <button onClick={handleSave} disabled={saving}
+                    className={`rounded-md px-4 py-2 text-base font-semibold transition-colors ${
+                      saving
+                        ? 'cursor-not-allowed bg-gray-100 text-gray-400'
+                        : 'bg-blue text-white hover:opacity-90'
+                    }`}>
+                    {saving ? '저장 중...' : '저장'}
+                  </button>
                 </div>
                 <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
                   <SortableContext items={localMenus.map(m => m.id)} strategy={verticalListSortingStrategy}>
@@ -1290,13 +1014,6 @@ const AdminRolesPage = () => {
         </div>
       </div>
 
-      {addMenuModalOpen && (
-        <AddMenuModal
-          menus={localMenus}
-          onClose={() => setAddMenuModalOpen(false)}
-          onRefresh={() => queryClient.invalidateQueries({ queryKey: ['menus-for-role', selectedRoleId] })}
-        />
-      )}
       {roleModalOpen && (
         <RoleManageModal
           roles={roles}

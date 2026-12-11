@@ -4,7 +4,7 @@ import { ErrorCode } from "../common/errors/error-code";
 import { AuditService } from "../audit/audit.service";
 import { PrismaService } from "../prisma/prisma.service";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
-import type { CreateMenuDto, UpdateMenuDto } from "./dto/admin-menus.dto";
+import type { UpdateMenuDto } from "./dto/admin-menus.dto";
 
 export type AccessLevel = "none" | "read" | "manage";
 
@@ -38,7 +38,7 @@ export class AdminMenusService {
       // readPermission 이 있는 메뉴: 조회 권한 하나로만 보임 여부 결정
       return permissions.includes(readPermission) ? "read" : "none";
     }
-    // readPermission 이 없는 메뉴(board, notifications 등): managePermission 으로 판단
+    // readPermission 이 없는 메뉴(admin-roles 등): managePermission 으로 판단
     if (managePermission && permissions.includes(managePermission)) return "manage";
     return "none";
   }
@@ -141,46 +141,6 @@ export class AdminMenusService {
     });
     const tree = this.buildTree(rows, permissions, false);
     return this.applyMenuOrder(tree, role?.menuOrder);
-  }
-
-  async createMenu(dto: CreateMenuDto, actor: AuthUser, ip: string | undefined) {
-    const siblings = await this.prisma.adminMenu.findMany({
-      where: { parentId: dto.parentId ?? null },
-      select: { sortOrder: true },
-    });
-    const nextOrder = siblings.length
-      ? Math.max(...siblings.map((s) => s.sortOrder)) + 1
-      : 0;
-
-    const code = dto.path.replace(/^\//, "").replace(/\//g, "-") || dto.name;
-    const pathCode = dto.path
-      .replace(/^\/admin\//, "")
-      .replace(/^\//, "")
-      .replace(/\//g, "-") || dto.name.toLowerCase().replace(/\s+/g, "-");
-
-    const menu = await this.prisma.adminMenu.create({
-      data: {
-        name: dto.name,
-        path: dto.path,
-        code,
-        icon: dto.icon ?? null,
-        parentId: dto.parentId ?? null,
-        sortOrder: nextOrder,
-        readPermission: dto.readPermission ?? null,
-        managePermission: dto.managePermission ?? `${pathCode}:manage`,
-      },
-    });
-
-    this.audit.log({
-      actorIdx: actor.idx,
-      action: "admin_menu.create",
-      targetType: "admin_menu",
-      targetId: menu.id.toString(),
-      after: { name: menu.name, path: menu.path, parentId: menu.parentId },
-      ip,
-    });
-
-    return menu;
   }
 
   async getAllMenus(): Promise<MenuTreeItem[]> {

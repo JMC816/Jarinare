@@ -1,23 +1,16 @@
-import { Body, Controller, Get, Param, Patch, Post, Req } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Req } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Request } from "express";
 import { Permissions } from "../auth/decorators/permissions.decorator";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import { AdminMenusService } from "./admin-menus.service";
-import { CreateMenuDto, UpdateMenuDto } from "./dto/admin-menus.dto";
+import { UpdateMenuDto } from "./dto/admin-menus.dto";
 
 @ApiBearerAuth()
 @ApiTags("Admin - 메뉴")
 @Controller("admin/menus")
 export class AdminMenusController {
   constructor(private readonly adminMenus: AdminMenusService) {}
-
-  @Post()
-  @ApiOperation({ summary: "메뉴 생성" })
-  @Permissions("admin:manage")
-  createMenu(@Body() dto: CreateMenuDto, @Req() req: Request & { user: AuthUser }) {
-    return this.adminMenus.createMenu(dto, req.user, req.ip);
-  }
 
   @Get("me")
   @ApiOperation({ summary: "내 메뉴 트리 — 사이드바용, 접근 가능한 메뉴만 반환" })

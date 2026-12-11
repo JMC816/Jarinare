@@ -321,6 +321,7 @@ export class AdminUsersService {
   async unsuspendUser(targetIdx: bigint, actor: AuthUser, ip: string | undefined) {
     const user = await this.prisma.user.findUnique({ where: { idx: targetIdx } });
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+    await this.assertCanManageTarget(user, actor);
 
     const { status, suspendedUntil } = currentSuspension(user);
     const before = { status, suspendedUntil };

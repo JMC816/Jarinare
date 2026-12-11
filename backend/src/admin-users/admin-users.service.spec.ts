@@ -256,6 +256,17 @@ describe("AdminUsersService — 정지·해제·강제 로그아웃 조건", () 
   }
 
   describe("정지 해제", () => {
+    it("어드민 계정은 admin:manage 없이 해제할 수 없다 (403)", async () => {
+      const { service, expectUnchanged } = make({ status: "suspended", suspendedUntil: new Date(Date.now() + 60_000), adminRoleId: 1n });
+      await expect(service.unsuspendUser(9n, operator, undefined)).rejects.toMatchObject({ status: 403 });
+      expectUnchanged();
+    });
+
+    it("어드민 계정은 admin:manage 가 있으면 해제할 수 있다", async () => {
+      const { service } = make({ status: "suspended", suspendedUntil: new Date(Date.now() + 60_000), adminRoleId: 1n });
+      await expect(service.unsuspendUser(9n, superAdmin, undefined)).resolves.toEqual({ success: true });
+    });
+
     it.each(["active", "withdrawn", "suspended"])("종료일시가 없는 %s 회원이면 409 를 던지고 변경·기록하지 않는다", async (status) => {
       const { service, expectUnchanged } = make({ status });
       await expect(service.unsuspendUser(9n, operator, undefined)).rejects.toMatchObject({

@@ -6,6 +6,7 @@ import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { AuditService } from "../audit/audit.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
+import { activeUserWhere, isSuspended } from "../auth/helpers/check-suspension";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import type {
   AssignAdminDto,
@@ -262,8 +263,8 @@ export class AdminRolesService {
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
     if (!user.adminRoleId) throw new AppException(ErrorCode.NOT_FOUND, "어드민 계정이 아닙니다.", HttpStatus.NOT_FOUND);
 
-    if (user.adminRole?.code === "SUPER_ADMIN") {
-      const superAdminCount = await this.prisma.user.count({ where: { adminRole: { code: "SUPER_ADMIN" }, status: "active" } });
+    if (user.adminRole?.code === "SUPER_ADMIN" && !isSuspended(user) && user.status !== "withdrawn") {
+      const superAdminCount = await this.prisma.user.count({ where: { adminRole: { code: "SUPER_ADMIN" }, ...activeUserWhere() } });
       if (superAdminCount <= 1) {
         throw new AppException(ErrorCode.FORBIDDEN, "마지막 활성 SUPER_ADMIN의 역할은 변경할 수 없습니다.", HttpStatus.FORBIDDEN);
       }
@@ -301,8 +302,8 @@ export class AdminRolesService {
     if (!user) throw new AppException(ErrorCode.USER_NOT_FOUND, "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
     if (!user.adminRoleId) throw new AppException(ErrorCode.NOT_FOUND, "어드민 계정이 아닙니다.", HttpStatus.NOT_FOUND);
 
-    if (user.adminRole?.code === "SUPER_ADMIN") {
-      const superAdminCount = await this.prisma.user.count({ where: { adminRole: { code: "SUPER_ADMIN" }, status: "active" } });
+    if (user.adminRole?.code === "SUPER_ADMIN" && !isSuspended(user) && user.status !== "withdrawn") {
+      const superAdminCount = await this.prisma.user.count({ where: { adminRole: { code: "SUPER_ADMIN" }, ...activeUserWhere() } });
       if (superAdminCount <= 1) {
         throw new AppException(ErrorCode.FORBIDDEN, "마지막 활성 SUPER_ADMIN의 어드민 권한은 해제할 수 없습니다.", HttpStatus.FORBIDDEN);
       }

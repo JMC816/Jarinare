@@ -77,5 +77,6 @@ export const usePCBoardDetailPage = (post: BoardPost | undefined) => {
     copied,
     isBookmarked,
     handleBookmark,
+    isLoggedIn,
   };
 };

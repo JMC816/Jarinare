@@ -2,11 +2,13 @@
  * @role: pages — PC 자유게시판 상세 페이지
  * @rule: 레이아웃·조합만 담당, 비즈니스 로직 포함 금지
  */
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BoardPost } from '@/entities/Board/types/boardType';
 import PCTopNav from '@/widgets/layouts/ui/PCTopNav';
 import PCSidebar from '@/widgets/layouts/ui/PCSidebar';
 import { CommentSection } from '@/widgets/Board/ui/CommentSection';
+import ReportModal from '@/widgets/Board/ui/ReportModal';
 import { usePCBoardDetailPage } from '../hooks/usePCBoardDetailPage';
 import { formatBoardTime } from '@/shared/lib/formatDate';
 import { getProfileColor } from '@/shared/lib/profileColor';
@@ -110,6 +112,7 @@ const PCBoardDetailPage = ({ post: propPost }: { post?: BoardPost }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const post = propPost ?? (location.state?.post as BoardPost | undefined);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const {
     currentPost,
@@ -126,6 +129,7 @@ const PCBoardDetailPage = ({ post: propPost }: { post?: BoardPost }) => {
     copied,
     isBookmarked,
     handleBookmark,
+    isLoggedIn,
   } = usePCBoardDetailPage(post);
 
   if (!currentPost) {
@@ -286,6 +290,21 @@ const PCBoardDetailPage = ({ post: propPost }: { post?: BoardPost }) => {
                       <StarIcon filled={isBookmarked} />
                       <span>{isBookmarked ? '저장됨' : '즐겨찾기'}</span>
                     </button>
+                    {!isOwner && (
+                      <button
+                        onClick={() => isLoggedIn && setReportOpen(true)}
+                        className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                          isLoggedIn
+                            ? 'border-gray-200 bg-white text-gray-400 hover:border-red/40 hover:bg-red/5 hover:text-red'
+                            : 'cursor-default border-gray-100 bg-white text-gray-300'
+                        }`}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" />
+                        </svg>
+                        <span>신고</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -298,6 +317,14 @@ const PCBoardDetailPage = ({ post: propPost }: { post?: BoardPost }) => {
           </div>
         </main>
       </div>
+
+      {reportOpen && currentPost && (
+        <ReportModal
+          targetType="board"
+          targetId={currentPost.id}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
     </div>
   );
 };

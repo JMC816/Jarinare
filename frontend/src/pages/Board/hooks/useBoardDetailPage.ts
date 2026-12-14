@@ -23,7 +23,7 @@ export const useBoardDetailPage = (post: BoardPost | undefined) => {
   );
   const { likedMap, likesMap, handleClickLike } = useLikeBoard(postItems);
   const { deletePost } = useDeletePost();
-  const { user: currentUser } = useCurrentUser();
+  const { user: currentUser, isLoggedIn } = useCurrentUser();
   const { isBookmarked, toggleBookmark } = useBookmark(currentPost?.id);
 
   const isOwner = !!currentUser?.name && currentUser.name === currentPost?.author;
@@ -58,5 +58,6 @@ export const useBoardDetailPage = (post: BoardPost | undefined) => {
     handleLike,
     isBookmarked,
     handleBookmark,
+    isLoggedIn,
   };
 };

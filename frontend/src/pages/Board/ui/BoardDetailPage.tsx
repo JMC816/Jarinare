@@ -7,6 +7,7 @@ import { BoardPost, FreeBoardDetail } from '@/entities/Board/types/boardType';
 import { formatBoardTime } from '@/shared/lib/formatDate';
 import { getProfileColor } from '@/shared/lib/profileColor';
 import { CommentSection } from '@/widgets/Board/ui/CommentSection';
+import ReportModal from '@/widgets/Board/ui/ReportModal';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import PCBoardDetailPage from './PCBoardDetailPage';
@@ -20,6 +21,7 @@ const BoardDetailPage = () => {
   const location = useLocation();
   const { id } = useParams<{ id: string }>();
   const [fetchedPost, setFetchedPost] = useState<FreeBoardDetail | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const statePost = location.state?.post as BoardPost | undefined;
   const post = fetchedPost ?? statePost ?? undefined;
@@ -47,6 +49,7 @@ const BoardDetailPage = () => {
     handleLike,
     isBookmarked,
     handleBookmark,
+    isLoggedIn,
   } = useBoardDetailPage(post);
 
   if (!currentPost) {
@@ -166,7 +169,7 @@ const BoardDetailPage = () => {
               )}
             </div>
 
-            {/* 좋아요 + 즐겨찾기 */}
+            {/* 좋아요 + 즐겨찾기 + 신고 */}
             <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3">
               <button
                 onClick={handleLike}
@@ -177,15 +180,30 @@ const BoardDetailPage = () => {
                 </svg>
                 <span className={isLiked ? 'text-red-400' : ''}>좋아요 {likesCount}</span>
               </button>
-              <button
-                onClick={handleBookmark}
-                className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 transition-transform duration-150 active:scale-90"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill={isBookmarked ? '#facc15' : 'none'} stroke={isBookmarked ? '#facc15' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
-                <span className={isBookmarked ? 'text-yellow-400' : ''}>즐겨찾기</span>
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleBookmark}
+                  className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 transition-transform duration-150 active:scale-90"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill={isBookmarked ? '#facc15' : 'none'} stroke={isBookmarked ? '#facc15' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                  </svg>
+                  <span className={isBookmarked ? 'text-yellow-400' : ''}>즐겨찾기</span>
+                </button>
+                {!isOwner && (
+                  <button
+                    onClick={() => isLoggedIn && setReportOpen(true)}
+                    className={`flex items-center gap-1 text-xs font-semibold transition-transform duration-150 active:scale-90 ${
+                      isLoggedIn ? 'text-gray-400' : 'cursor-default text-gray-200'
+                    }`}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" />
+                    </svg>
+                    <span>신고</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -195,6 +213,14 @@ const BoardDetailPage = () => {
           </div>
         </div>
       </div>
+
+      {reportOpen && currentPost && (
+        <ReportModal
+          targetType="board"
+          targetId={currentPost.id}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
     </>
   );
 };

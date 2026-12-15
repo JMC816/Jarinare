@@ -9,4 +9,6 @@ export interface Comment {
   createdAt: string;
   parentId: number | null;
   liked: number;
+  /** 신고 처리로 숨김된 댓글 — content 는 비어 있음 */
+  isHidden?: boolean;
 }

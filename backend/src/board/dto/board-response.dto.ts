@@ -32,6 +32,8 @@ export interface CommentDto {
   createdAt: string;
   parentId: number | null;
   liked: number;
+  /** 신고 처리로 숨김된 댓글 — content 는 빈 문자열로 내려감 */
+  isHidden: boolean;
 }
 
 export interface BoardDetailFreeDto {

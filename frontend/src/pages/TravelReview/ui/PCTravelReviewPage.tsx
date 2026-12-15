@@ -15,6 +15,7 @@ import { getProfileColor } from '../constants/travelReviewPageConstants';
 import LoginRequiredBlock from '@/shared/ui/LoginRequiredBlock';
 import { formatReviewDate } from '@/shared/lib/formatDate';
 import StarPicker from '@/shared/ui/StarPicker';
+import ReportModal from '@/widgets/Board/ui/ReportModal';
 
 const ReviewImage = ({ src }: { src: string }) => {
   const [loaded, setLoaded] = useState(false);
@@ -36,9 +37,11 @@ const ReviewImage = ({ src }: { src: string }) => {
 const MoreMenu = ({
   onEdit,
   onDelete,
+  onReport,
 }: {
-  onEdit: () => void;
-  onDelete: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  onReport?: () => void;
 }) => {
   const { open, setOpen, ref } = useMoreMenu();
 
@@ -56,24 +59,39 @@ const MoreMenu = ({
       </button>
       {open && (
         <div className="absolute right-0 top-full z-10 mt-1 w-24 overflow-hidden rounded-sm border border-gray-100 bg-white shadow-md">
-          <button
-            onClick={() => {
-              onEdit();
-              setOpen(false);
-            }}
-            className="flex w-full px-4 py-2 text-xs text-gray-600 hover:bg-gray-50"
-          >
-            수정
-          </button>
-          <button
-            onClick={() => {
-              onDelete();
-              setOpen(false);
-            }}
-            className="flex w-full px-4 py-2 text-xs text-red hover:bg-gray-50"
-          >
-            삭제
-          </button>
+          {onEdit && (
+            <button
+              onClick={() => {
+                onEdit();
+                setOpen(false);
+              }}
+              className="flex w-full px-4 py-2 text-xs text-gray-600 hover:bg-gray-50"
+            >
+              수정
+            </button>
+          )}
+          {onDelete && (
+            <button
+              onClick={() => {
+                onDelete();
+                setOpen(false);
+              }}
+              className="flex w-full px-4 py-2 text-xs text-red hover:bg-gray-50"
+            >
+              삭제
+            </button>
+          )}
+          {onReport && (
+            <button
+              onClick={() => {
+                onReport();
+                setOpen(false);
+              }}
+              className="flex w-full px-4 py-2 text-xs text-red hover:bg-gray-50"
+            >
+              신고
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -123,6 +141,7 @@ const PCTravelReviewPage = () => {
     ratingCounts,
     isLoggedIn,
   } = usePCTravelReviewPage(city, reviews);
+  const [reportTargetId, setReportTargetId] = useState<number | null>(null);
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-gray-50">
@@ -517,7 +536,7 @@ const PCTravelReviewPage = () => {
                             {/* 우측: 별점 + ... 메뉴 */}
                             <div className="flex items-center gap-3">
                               <StarRating rating={review.rating} />
-                              {currentUser?.name === review.author && (
+                              {currentUser?.name === review.author ? (
                                 <MoreMenu
                                   onEdit={() =>
                                     handleEditStart(
@@ -529,6 +548,14 @@ const PCTravelReviewPage = () => {
                                   }
                                   onDelete={() => handleDelete(review.id)}
                                 />
+                              ) : (
+                                isLoggedIn && (
+                                  <MoreMenu
+                                    onReport={() =>
+                                      setReportTargetId(review.id)
+                                    }
+                                  />
+                                )
                               )}
                             </div>
                           </div>
@@ -553,6 +580,13 @@ const PCTravelReviewPage = () => {
           </div>
         </main>
       </div>
+      {reportTargetId !== null && (
+        <ReportModal
+          targetType="review"
+          targetId={reportTargetId}
+          onClose={() => setReportTargetId(null)}
+        />
+      )}
     </div>
   );
 };

@@ -11,6 +11,7 @@ import { useLikeComment } from '@/features/Board/hooks/useLikeComment';
 import { useCurrentUser } from '@/features/Auth/hooks/useCurrentUser';
 import { formatBoardTime } from '@/shared/lib/formatDate';
 import { getProfileColor } from '@/shared/lib/profileColor';
+import ReportModal from '@/widgets/Board/ui/ReportModal';
 import { useRef, useState } from 'react';
 
 const HeartIcon = ({ filled }: { filled: boolean }) => (
@@ -32,6 +33,87 @@ interface Props {
   boardId: number;
   isPC?: boolean;
 }
+
+/** 댓글 ··· 메뉴 — 작성자: 수정·삭제 / 로그인한 다른 회원: 신고 */
+const CommentMenu = ({
+  isOwner,
+  canReport,
+  onEdit,
+  onDelete,
+  onReport,
+}: {
+  isOwner: boolean;
+  canReport: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+  onReport: () => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  if (!isOwner && !canReport) return null;
+
+  const itemClass = 'block w-full px-4 py-2.5 text-left text-sm';
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-6 w-6 items-center justify-center text-gray-400"
+      >
+        ···
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 top-7 z-20 min-w-[80px] overflow-hidden rounded-lg border border-gray-100 bg-white shadow-lg">
+            {isOwner ? (
+              <>
+                <button
+                  onClick={() => {
+                    setOpen(false);
+                    onEdit();
+                  }}
+                  className={`${itemClass} hover:bg-gray-50`}
+                >
+                  수정
+                </button>
+                <button
+                  onClick={() => {
+                    setOpen(false);
+                    onDelete();
+                  }}
+                  className={`${itemClass} text-red-500 hover:bg-red-50`}
+                >
+                  삭제
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  onReport();
+                }}
+                className={`${itemClass} text-red-500 hover:bg-red-50`}
+              >
+                신고
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+/** 신고 처리된 댓글 자리 — 작성자·내용 대신 안내 문구만 표시 */
+const HiddenCommentNotice = ({ isReply = false }: { isReply?: boolean }) => (
+  <div className={`flex gap-3 ${isReply ? 'py-2.5 pl-3 pr-4' : 'px-4 py-3'}`}>
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs text-gray-400">
+      !
+    </div>
+    <p className="flex-1 self-center text-sm text-gray-400">
+      신고 처리된 댓글입니다.
+    </p>
+  </div>
+);
 
 const Avatar = ({ name }: { name: string }) => (
   <div
@@ -66,7 +148,7 @@ const CommentItem = ({
   const [editValue, setEditValue] = useState(comment.content);
   const [showReplyInput, setShowReplyInput] = useState(false);
   const [replyValue, setReplyValue] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const replySubmittingRef = useRef(false);
 
   const { updateComment } = useUpdateComment(boardId);
@@ -82,7 +164,6 @@ const CommentItem = ({
   };
 
   const handleDelete = async () => {
-    setMenuOpen(false);
     await deleteComment(comment.id, comment.parentId);
     onRefresh();
   };
@@ -99,99 +180,75 @@ const CommentItem = ({
 
   return (
     <div>
-      {/* 댓글 */}
-      <div className="flex gap-3 px-4 py-3">
-        <Avatar name={comment.author} />
-        <div className="flex-1">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-gray-900">
-                {comment.author}
-              </span>
-              <span className="text-xs text-gray-400">
-                {formatBoardTime(comment.createdAt)}
-              </span>
-            </div>
-            {isOwner && (
-              <div className="relative">
-                <button
-                  onClick={() => setMenuOpen((v) => !v)}
-                  className="flex h-6 w-6 items-center justify-center text-gray-400"
-                >
-                  ···
-                </button>
-                {menuOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setMenuOpen(false)}
-                    />
-                    <div className="absolute right-0 top-7 z-20 min-w-[80px] overflow-hidden rounded-lg border border-gray-100 bg-white shadow-lg">
-                      <button
-                        onClick={() => {
-                          setIsEditing(true);
-                          setMenuOpen(false);
-                        }}
-                        className="block w-full px-4 py-2.5 text-left text-sm hover:bg-gray-50"
-                      >
-                        수정
-                      </button>
-                      <button
-                        onClick={handleDelete}
-                        className="text-red-500 hover:bg-red-50 block w-full px-4 py-2.5 text-left text-sm"
-                      >
-                        삭제
-                      </button>
-                    </div>
-                  </>
-                )}
+      {/* 댓글 — 신고 처리된 댓글은 안내 문구만, 답글은 그대로 표시 */}
+      {comment.isHidden ? (
+        <HiddenCommentNotice />
+      ) : (
+        <div className="flex gap-3 px-4 py-3">
+          <Avatar name={comment.author} />
+          <div className="flex-1">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-gray-900">
+                  {comment.author}
+                </span>
+                <span className="text-xs text-gray-400">
+                  {formatBoardTime(comment.createdAt)}
+                </span>
               </div>
-            )}
-          </div>
-
-          {isEditing ? (
-            <div className="mt-1 flex gap-2">
-              <input
-                value={editValue}
-                onChange={(e) => setEditValue(e.target.value)}
-                className="flex-1 rounded-lg bg-gray-100 px-3 py-1.5 text-sm outline-none"
+              <CommentMenu
+                isOwner={isOwner}
+                canReport={isLoggedIn}
+                onEdit={() => setIsEditing(true)}
+                onDelete={handleDelete}
+                onReport={() => setReportOpen(true)}
               />
-              <button
-                onClick={handleEdit}
-                className="text-xs font-semibold text-blue"
-              >
-                저장
-              </button>
-              <button
-                onClick={() => setIsEditing(false)}
-                className="text-xs font-semibold text-gray-400"
-              >
-                취소
-              </button>
             </div>
-          ) : (
-            <p className="mt-0.5 text-sm text-gray-800">{comment.content}</p>
-          )}
 
-          <div className="mt-1 flex items-center gap-3">
-            <button
-              onClick={onLike}
-              className={`flex items-center gap-1 text-xs font-semibold transition-colors ${isLiked ? 'text-blue' : 'text-gray-400 hover:text-blue'}`}
-            >
-              <HeartIcon filled={isLiked} />
-              <span>{likesCount > 0 ? likesCount : '좋아요'}</span>
-            </button>
-            {isLoggedIn && (
-              <button
-                onClick={() => setShowReplyInput((v) => !v)}
-                className="text-xs font-semibold text-gray-400 hover:text-gray-600"
-              >
-                답글 달기
-              </button>
+            {isEditing ? (
+              <div className="mt-1 flex gap-2">
+                <input
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  className="flex-1 rounded-lg bg-gray-100 px-3 py-1.5 text-sm outline-none"
+                />
+                <button
+                  onClick={handleEdit}
+                  className="text-xs font-semibold text-blue"
+                >
+                  저장
+                </button>
+                <button
+                  onClick={() => setIsEditing(false)}
+                  className="text-xs font-semibold text-gray-400"
+                >
+                  취소
+                </button>
+              </div>
+            ) : (
+              <p className="mt-0.5 text-sm text-gray-800">{comment.content}</p>
             )}
+
+            <div className="mt-1 flex items-center gap-3">
+              <button
+                onClick={onLike}
+                className={`flex items-center gap-1 text-xs font-semibold transition-colors ${isLiked ? 'text-blue' : 'text-gray-400 hover:text-blue'}`}
+              >
+                <HeartIcon filled={isLiked} />
+                <span>{likesCount > 0 ? likesCount : '좋아요'}</span>
+              </button>
+              {isLoggedIn && (
+                <button
+                  onClick={() => setShowReplyInput((v) => !v)}
+                  className="text-xs font-semibold text-gray-400 hover:text-gray-600"
+                >
+                  답글 달기
+                </button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* 대댓글 목록 */}
       {replies.length > 0 && (
@@ -231,6 +288,14 @@ const CommentItem = ({
           </button>
         </div>
       )}
+
+      {reportOpen && (
+        <ReportModal
+          targetType="comment"
+          targetId={comment.id}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
     </div>
   );
 };
@@ -244,12 +309,12 @@ const ReplyItem = ({
   boardId: number;
   onRefresh: () => void;
 }) => {
-  const { user } = useCurrentUser();
+  const { user, isLoggedIn } = useCurrentUser();
   const isOwner = !!user?.name && user.name === reply.author;
 
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(reply.content);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const { updateComment } = useUpdateComment(boardId);
   const { deleteComment } = useDeleteComment();
@@ -261,10 +326,11 @@ const ReplyItem = ({
   };
 
   const handleDelete = async () => {
-    setMenuOpen(false);
     await deleteComment(reply.id, reply.parentId);
     onRefresh();
   };
+
+  if (reply.isHidden) return <HiddenCommentNotice isReply />;
 
   return (
     <div className="flex gap-3 py-2.5 pl-3 pr-4">
@@ -279,41 +345,13 @@ const ReplyItem = ({
               {formatBoardTime(reply.createdAt)}
             </span>
           </div>
-          {isOwner && (
-            <div className="relative">
-              <button
-                onClick={() => setMenuOpen((v) => !v)}
-                className="flex h-6 w-6 items-center justify-center text-gray-400"
-              >
-                ···
-              </button>
-              {menuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-10"
-                    onClick={() => setMenuOpen(false)}
-                  />
-                  <div className="absolute right-0 top-7 z-20 min-w-[80px] overflow-hidden rounded-lg border border-gray-100 bg-white shadow-lg">
-                    <button
-                      onClick={() => {
-                        setIsEditing(true);
-                        setMenuOpen(false);
-                      }}
-                      className="block w-full px-4 py-2.5 text-left text-sm hover:bg-gray-50"
-                    >
-                      수정
-                    </button>
-                    <button
-                      onClick={handleDelete}
-                      className="text-red-500 hover:bg-red-50 block w-full px-4 py-2.5 text-left text-sm"
-                    >
-                      삭제
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
+          <CommentMenu
+            isOwner={isOwner}
+            canReport={isLoggedIn}
+            onEdit={() => setIsEditing(true)}
+            onDelete={handleDelete}
+            onReport={() => setReportOpen(true)}
+          />
         </div>
 
         {isEditing ? (
@@ -340,6 +378,14 @@ const ReplyItem = ({
           <p className="mt-0.5 text-sm text-gray-800">{reply.content}</p>
         )}
       </div>
+
+      {reportOpen && (
+        <ReportModal
+          targetType="comment"
+          targetId={reply.id}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
     </div>
   );
 };

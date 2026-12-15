@@ -154,14 +154,17 @@ export class BoardService {
             createdAt: Date;
             parentId: bigint | null;
             liked: bigint;
+            isHidden: boolean;
           }>
         ).map((c) => ({
           id: Number(c.id),
           author: c.author.name,
-          content: c.content,
+          // 신고 처리된 댓글은 내용을 내려주지 않음 — 화면에서 "신고된 댓글" 로 표시
+          content: c.isHidden ? "" : c.content,
           createdAt: c.createdAt.toISOString(),
           parentId: c.parentId !== null ? Number(c.parentId) : null,
           liked: Number(c.liked),
+          isHidden: c.isHidden,
         }));
         const freeDto: BoardDetailFreeDto = {
           ...base,

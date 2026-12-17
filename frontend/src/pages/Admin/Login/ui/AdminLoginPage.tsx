@@ -7,26 +7,42 @@ import tapIcon from '@/assets/logo/tap.png';
 import { useAdminLogin } from '@/features/Admin/Login/hooks/useAdminLogin';
 
 const AdminLoginPage = () => {
-  const { email, setEmail, password, setPassword, errorMsg, isLoading, handleSubmit } = useAdminLogin();
+  const {
+    email,
+    setEmail,
+    password,
+    setPassword,
+    errorMsg,
+    isLoading,
+    handleSubmit,
+  } = useAdminLogin();
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-100">
       <div className="w-[420px] rounded-2xl bg-white px-12 py-10 shadow-sm">
         {/* 탭 아이콘 */}
-        <img src={tapIcon} alt="자리나래" width={56} height={56} className="mb-5" />
+        <img
+          src={tapIcon}
+          alt="자리나래"
+          width={56}
+          height={56}
+          className="mb-5"
+        />
 
         {/* 타이틀 */}
         <h1 className="text-2xl font-black leading-tight text-gray-900">
           자리나래 관리자
-          <br />
-          로그인
         </h1>
-        <p className="mt-2 text-sm text-gray-400">관리자 계정으로 로그인해 주세요.</p>
+        <p className="mt-2 text-sm text-gray-400">
+          관리자 계정으로 로그인해 주세요.
+        </p>
 
         {/* 폼 */}
         <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-5">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-gray-600">이메일</label>
+            <label className="mb-1.5 block text-xs font-medium text-gray-600">
+              이메일
+            </label>
             <input
               type="email"
               required
@@ -37,7 +53,9 @@ const AdminLoginPage = () => {
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-gray-600">비밀번호</label>
+            <label className="mb-1.5 block text-xs font-medium text-gray-600">
+              비밀번호
+            </label>
             <input
               type="password"
               required
@@ -49,7 +67,7 @@ const AdminLoginPage = () => {
           </div>
 
           {errorMsg && (
-            <p className="text-xs text-red">{errorMsg}</p>
+            <p className="whitespace-pre-line text-xs text-red">{errorMsg}</p>
           )}
 
           <button

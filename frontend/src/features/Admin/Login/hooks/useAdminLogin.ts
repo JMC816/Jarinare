@@ -28,10 +28,9 @@ export const useAdminLogin = () => {
     setErrorMsg('');
     setIsLoading(true);
     try {
-      const { data: tokens } = await backendClient.post<{ accessToken: string }>(
-        '/oauth/login',
-        { email, password },
-      );
+      const { data: tokens } = await backendClient.post<{
+        accessToken: string;
+      }>('/oauth/login', { email, password });
       localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
       // SPA 이동(navigate)은 in-memory 캐시에 즉시 반영되므로 stale 캐시 문제 없음
       queryClient.removeQueries({ queryKey: ['currentUser'] });
@@ -40,8 +39,12 @@ export const useAdminLogin = () => {
       if (isAxiosError(e)) {
         const status = e.response?.status;
         const code = e.response?.data?.code;
+        // 정지 안내 — 서버가 사유·종료일시를 담아 보낸 문구를 그대로 표시
         if (status === 403 && code === 'ACCOUNT_SUSPENDED')
-          setErrorMsg('정지된 계정입니다. 고객센터에 문의해 주세요.');
+          setErrorMsg(
+            e.response?.data?.message ||
+              '정지된 계정입니다. 고객센터에 문의해 주세요.',
+          );
         else if (status === 401)
           setErrorMsg('이메일 또는 비밀번호가 올바르지 않습니다.');
         else {
@@ -54,5 +57,13 @@ export const useAdminLogin = () => {
     }
   };
 
-  return { email, setEmail, password, setPassword, errorMsg, isLoading, handleSubmit };
+  return {
+    email,
+    setEmail,
+    password,
+    setPassword,
+    errorMsg,
+    isLoading,
+    handleSubmit,
+  };
 };

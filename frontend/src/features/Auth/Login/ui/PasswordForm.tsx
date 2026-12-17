@@ -49,7 +49,7 @@ const PasswordForm = () => {
             ? null
             : String(errors.password?.message)}
         </span>
-        <span className="animate-bounce text-red">
+        <span className="animate-bounce whitespace-pre-line text-red">
           {/* 등록되지 않은 사용자거나 비밀번호 불일치 시 에러 메세지 생성 */}
           {message}
         </span>

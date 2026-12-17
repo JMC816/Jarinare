@@ -8,6 +8,24 @@ const logger = new Logger("Suspension");
 
 export interface SuspensionState {
   suspendedUntil: Date | null;
+  /** 있으면 안내 문구에 사유를 함께 보여준다 */
+  suspendReason?: string | null;
+}
+
+/** KST 기준 "2026.12.31 23:59" */
+function formatKst(date: Date): string {
+  const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${kst.getUTCFullYear()}.${pad(kst.getUTCMonth() + 1)}.${pad(kst.getUTCDate())} ${pad(kst.getUTCHours())}:${pad(kst.getUTCMinutes())}`;
+}
+
+/** 정지 안내 문구 — 줄마다 사유·종료일시를 붙인다 */
+export function suspensionMessage(user: SuspensionState): string {
+  const lines = ["정지된 계정입니다."];
+  if (user.suspendReason) lines.push(`정지 사유: ${user.suspendReason}`);
+  if (user.suspendedUntil) lines.push(`정지 종료: ${formatKst(user.suspendedUntil)}`);
+  lines.push("고객센터에 문의해 주세요.");
+  return lines.join("\n");
 }
 
 /**
@@ -57,7 +75,7 @@ export async function checkSuspension(
   if (isSuspended(user, now)) {
     throw new AppException(
       ErrorCode.ACCOUNT_SUSPENDED,
-      "정지된 계정입니다. 고객센터에 문의해 주세요.",
+      suspensionMessage(user),
       HttpStatus.FORBIDDEN,
     );
   }

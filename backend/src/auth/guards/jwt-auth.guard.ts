@@ -53,7 +53,7 @@ export class JwtAuthGuard implements CanActivate {
 
       const dbUser = await this.prisma.user.findUnique({
         where: { idx: BigInt(payload.sub) },
-        select: { suspendedUntil: true, refreshToken: true },
+        select: { suspendedUntil: true, suspendReason: true, refreshToken: true },
       });
       // 세션 무효화 확인 — 강제 로그아웃·로그아웃으로 리프레시 토큰이 바뀌면 거부 (sid 도입 전에 발급된 토큰은 제외)
       if (
@@ -64,7 +64,11 @@ export class JwtAuthGuard implements CanActivate {
       }
       if (dbUser) {
         await checkSuspension(
-          { idx: BigInt(payload.sub), suspendedUntil: dbUser.suspendedUntil },
+          {
+            idx: BigInt(payload.sub),
+            suspendedUntil: dbUser.suspendedUntil,
+            suspendReason: dbUser.suspendReason,
+          },
           this.prisma,
         );
       }

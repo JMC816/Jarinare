@@ -1,5 +1,11 @@
 import { HttpStatus, Logger } from "@nestjs/common";
-import { activeUserWhere, checkSuspension, isSuspended, suspendedUserWhere } from "./check-suspension";
+import {
+  activeUserWhere,
+  checkSuspension,
+  isSuspended,
+  suspendedUserWhere,
+  suspensionMessage,
+} from "./check-suspension";
 import { ErrorCode } from "../../common/errors/error-code";
 import type { PrismaService } from "../../prisma/prisma.service";
 
@@ -77,5 +83,18 @@ describe("checkSuspension", () => {
     prisma.user.updateMany.mockRejectedValueOnce(new Error("DB down"));
     await expect(run(at(-1))).resolves.toBeUndefined();
     expect(error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("정지 안내 문구", () => {
+  it("사유와 종료일시(KST)를 줄마다 보여준다", () => {
+    // 2026-12-31T14:59:00Z = 2026-12-31 23:59 KST
+    const msg = suspensionMessage({ suspendedUntil: new Date("2026-12-31T14:59:00Z"), suspendReason: "욕설 댓글" });
+    expect(msg).toBe("정지된 계정입니다.\n정지 사유: 욕설 댓글\n정지 종료: 2026.12.31 23:59\n고객센터에 문의해 주세요.");
+  });
+
+  it("사유가 없으면 사유 줄을 생략한다", () => {
+    const msg = suspensionMessage({ suspendedUntil: new Date("2027-01-01T00:00:00Z"), suspendReason: null });
+    expect(msg).toBe("정지된 계정입니다.\n정지 종료: 2027.01.01 09:00\n고객센터에 문의해 주세요.");
   });
 });

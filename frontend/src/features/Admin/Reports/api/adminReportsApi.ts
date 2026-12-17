@@ -138,6 +138,8 @@ export interface ReportedTargetDetail {
     name: string;
     reportCount: number;
     suspendCount: number;
+    /** 현재 정지 중이면 종료일시·사유 */
+    suspension: { until: string; reason: string | null } | null;
   } | null;
   status: ReportedTargetStatus;
   reportCount: number;

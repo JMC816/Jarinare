@@ -55,6 +55,41 @@ describe("periodStart (KST)", () => {
   });
 });
 
+describe("AdminReportsService.createReport (재신고)", () => {
+  const dto = { targetType: "comment", targetId: "7", reasonCode: "etc", detail: "도배" } as any;
+
+  function setup(existing: { status: string } | null) {
+    const ctx = make();
+    ctx.prisma.report.findFirst = jest.fn().mockResolvedValue(existing);
+    ctx.prisma.report.create = jest.fn().mockResolvedValue({ id: 1n, reporterIdx: 3n, targetId: 7n, status: "RECEIVED" });
+    return ctx;
+  }
+
+  it("반려되지 않은 기존 신고만 중복으로 본다", async () => {
+    const { prisma, service } = setup(null);
+    await service.createReport(dto, 3n);
+    expect(prisma.report.findFirst.mock.calls[0][0].where).toMatchObject({
+      reporterIdx: 3n,
+      targetType: "comment",
+      targetId: 7n,
+      status: { not: "REJECTED" },
+    });
+    expect(prisma.report.create).toHaveBeenCalled();
+  });
+
+  it("대기 중인 신고가 있으면 409", async () => {
+    const { prisma, service } = setup({ status: "RECEIVED" });
+    await expect(service.createReport(dto, 3n)).rejects.toMatchObject({ status: 409 });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  it("숨김 처리된 신고가 있으면 409", async () => {
+    const { prisma, service } = setup({ status: "RESOLVED" });
+    await expect(service.createReport(dto, 3n)).rejects.toMatchObject({ status: 409 });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("AdminReportsService.listReportedTargets (post)", () => {
   const groups = [
     { targetId: 10n, _count: { _all: 2 }, _max: { createdAt: new Date("2026-12-15T05:00:00Z") } },

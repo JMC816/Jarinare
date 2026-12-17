@@ -4,6 +4,7 @@ import type { Prisma } from "../generated/prisma/client";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { AuditService } from "../audit/audit.service";
+import { isSuspended } from "../auth/helpers/check-suspension";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import type {
   CreateReportDto,
@@ -66,11 +67,21 @@ export class AdminReportsService {
   ) {}
 
   async createReport(dto: CreateReportDto, reporterIdx: bigint) {
+    // 반려(REJECTED)된 신고만 있으면 재신고 허용 — 대기 중이거나 처리(숨김)된 신고가 있으면 차단
     const existing = await this.prisma.report.findFirst({
-      where: { reporterIdx, targetType: dto.targetType, targetId: BigInt(dto.targetId) },
+      where: {
+        reporterIdx,
+        targetType: dto.targetType,
+        targetId: BigInt(dto.targetId),
+        status: { not: "REJECTED" },
+      },
+      select: { status: true },
     });
     if (existing) {
-      throw new AppException(ErrorCode.CONFLICT, "이미 신고한 대상입니다.", HttpStatus.CONFLICT);
+      const message = PENDING_STATUSES.includes(existing.status)
+        ? "이미 신고한 대상입니다. 처리 결과를 기다려 주세요."
+        : "이미 처리된 신고 대상입니다.";
+      throw new AppException(ErrorCode.CONFLICT, message, HttpStatus.CONFLICT);
     }
 
     const report = await this.prisma.report.create({
@@ -390,7 +401,7 @@ export class AdminReportsService {
           isHidden: true,
           createdAt: true,
           authorIdx: true,
-          author: { select: { name: true } },
+          author: { select: { name: true, suspendedUntil: true, suspendReason: true } },
           _count: { select: { comments: true } },
         },
       });
@@ -398,6 +409,7 @@ export class AdminReportsService {
       return {
         authorIdx: board.authorIdx,
         authorName: board.author?.name,
+        authorUser: board.author,
         isHidden: board.isHidden,
         post: {
           title: board.title,
@@ -421,7 +433,7 @@ export class AdminReportsService {
         parentId: true,
         createdAt: true,
         authorIdx: true,
-        author: { select: { name: true } },
+        author: { select: { name: true, suspendedUntil: true, suspendReason: true } },
         board: { select: { id: true, title: true, type: true, isHidden: true } },
       },
     });
@@ -429,6 +441,7 @@ export class AdminReportsService {
     return {
       authorIdx: comment.authorIdx,
       authorName: comment.author?.name,
+      authorUser: comment.author,
       isHidden: comment.isHidden,
       post: null,
       comment: {
@@ -477,7 +490,14 @@ export class AdminReportsService {
     });
     const reporterName = new Map(reporters.map((u) => [u.idx.toString(), u.name]));
 
-    let author: { idx: string; name: string; reportCount: number; suspendCount: number } | null = null;
+    let author: {
+      idx: string;
+      name: string;
+      reportCount: number;
+      suspendCount: number;
+      // 현재 정지 중이면 종료일시·사유, 아니면 null
+      suspension: { until: Date; reason: string | null } | null;
+    } | null = null;
     if (target) {
       const [authorReportCount, suspendCount] = await Promise.all([
         this.reportsAgainstUserWhere(target.authorIdx).then((or) => this.prisma.report.count({ where: { OR: or } })),
@@ -490,6 +510,10 @@ export class AdminReportsService {
         name: target.authorName || "-",
         reportCount: authorReportCount,
         suspendCount,
+        suspension:
+          target.authorUser && isSuspended(target.authorUser)
+            ? { until: target.authorUser.suspendedUntil as Date, reason: target.authorUser.suspendReason }
+            : null,
       };
     }
 

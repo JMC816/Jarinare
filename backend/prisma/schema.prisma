@@ -499,7 +499,8 @@ model Report {
   handledAt   DateTime?
   createdAt   DateTime  @default(now())
 
-  @@unique([reporterIdx, targetType, targetId])
+  // 반려된 신고는 재신고 가능 → 같은 신고자·대상 조합이 여러 행일 수 있음 (중복은 서비스에서 차단)
+  @@index([reporterIdx, targetType, targetId])
   @@index([status, createdAt])
   @@index([targetType, targetId])
   @@map("reports")

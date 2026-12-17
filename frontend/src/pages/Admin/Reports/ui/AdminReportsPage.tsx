@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import AdminLayout from '@/widgets/Admin/Layout/ui/AdminLayout';
 import { useCurrentUser } from '@/features/Auth/hooks/useCurrentUser';
 import { useUserSearchStore } from '@/features/Admin/Users/model/useUserSearchStore';
+import { ReportDetailModal } from '@/widgets/Admin/Reports/ui/ReportDetailModal';
 import { toBackendImageUrl } from '@/shared/api/backendClient';
 import {
   useReportedTarget,
@@ -249,6 +250,8 @@ const AdminReportsPage = () => {
   const [listPage, setListPage] = useState(1);
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [reportPage, setReportPage] = useState(1);
+  // 신고 내역 상세 팝업 — 클릭한 신고 id
+  const [openReportId, setOpenReportId] = useState<string | null>(null);
   const [reportsPerPage, setReportsPerPage] = useState(5);
   const [confirmKind, setConfirmKind] = useState<'hide' | 'reject' | null>(
     null,
@@ -297,6 +300,19 @@ const AdminReportsPage = () => {
     resetHide();
     resetReject();
   }, [selectedTargetId, resetHide, resetReject]);
+
+  // ── 신고 내역 팝업 ──
+  // 화면에 보이는 대상 기준 — 다른 대상 데이터가 남아 있으면 사용하지 않음
+  const visibleDetail =
+    detail && detail.kind === kind && detail.targetId === selectedTargetId
+      ? detail
+      : null;
+  const openReport =
+    visibleDetail?.reports.data.find((r) => r.id === openReportId) ?? null;
+  // 다른 대상을 고르면 팝업 닫기
+  useEffect(() => {
+    setOpenReportId(null);
+  }, [selectedTargetId, kind]);
 
   // 처리 후 마지막 페이지가 비면 이전 페이지로
   useEffect(() => {
@@ -932,27 +948,37 @@ const AdminReportsPage = () => {
 
                     {/* 신고 목록 */}
                     {detail.reports.data.length > 0 ? (
-                      <div className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-1">
                         {detail.reports.data.map((r) => (
-                          <div
+                          <button
                             key={r.id}
-                            className="border-b border-gray-50 pb-3 last:border-b-0 last:pb-0"
+                            type="button"
+                            onClick={() => setOpenReportId(r.id)}
+                            title="클릭하면 상세 내용을 볼 수 있습니다"
+                            className="-mx-2 rounded-md border-b border-gray-50 px-2 py-1.5 text-left transition-colors last:border-b-0 hover:bg-gray-50"
                           >
-                            <p className="text-base">
-                              <span className="font-bold text-gray-700">
-                                {REASON_LABEL[r.reasonCode] ?? r.reasonCode}
+                            <div className="flex items-start gap-3 text-base">
+                              {/* 사유명 — 고정 폭 */}
+                              <span className="flex shrink-0 items-center gap-1.5">
+                                <span className="font-bold text-gray-700">
+                                  {REASON_LABEL[r.reasonCode] ?? r.reasonCode}
+                                </span>
+                                {r.status === 'REJECTED' && (
+                                  <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
+                                    반려
+                                  </span>
+                                )}
                               </span>
-                              <span className="ml-2 text-gray-400">
+                              {/* 사유글 — 한 줄 말줄임, 전체 내용은 팝업에서 */}
+                              <span className="min-w-0 flex-1 truncate text-gray-500">
+                                {r.detail ?? ''}
+                              </span>
+                              <span className="shrink-0 text-gray-400">
                                 {r.reporterName} · [{r.reporterIdx}] ·{' '}
                                 {formatDateTime(r.createdAt)}
                               </span>
-                            </p>
-                            {r.detail && (
-                              <p className="mt-0.5 text-sm text-gray-500">
-                                {r.detail}
-                              </p>
-                            )}
-                          </div>
+                            </div>
+                          </button>
                         ))}
                       </div>
                     ) : (
@@ -973,6 +999,22 @@ const AdminReportsPage = () => {
           </div>
         </div>
       </div>
+      {openReport && (
+        <ReportDetailModal
+          report={{
+            reasonLabel:
+              REASON_LABEL[openReport.reasonCode] ?? openReport.reasonCode,
+            detail: openReport.detail,
+            status: openReport.status,
+            reporterName: openReport.reporterName,
+            reporterIdx: openReport.reporterIdx,
+            createdAt: openReport.createdAt,
+            handledAt: openReport.handledAt,
+          }}
+          author={visibleDetail?.author ?? null}
+          onClose={() => setOpenReportId(null)}
+        />
+      )}
     </AdminLayout>
   );
 };

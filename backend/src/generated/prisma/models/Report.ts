@@ -304,7 +304,6 @@ export type ReportOrderByWithRelationInput = {
 
 export type ReportWhereUniqueInput = Prisma.AtLeast<{
   id?: bigint | number
-  reporterIdx_targetType_targetId?: Prisma.ReportReporterIdxTargetTypeTargetIdCompoundUniqueInput
   AND?: Prisma.ReportWhereInput | Prisma.ReportWhereInput[]
   OR?: Prisma.ReportWhereInput[]
   NOT?: Prisma.ReportWhereInput | Prisma.ReportWhereInput[]
@@ -319,7 +318,7 @@ export type ReportWhereUniqueInput = Prisma.AtLeast<{
   handlerMemo?: Prisma.StringNullableFilter<"Report"> | string | null
   handledAt?: Prisma.DateTimeNullableFilter<"Report"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Report"> | Date | string
-}, "id" | "reporterIdx_targetType_targetId">
+}, "id">
 
 export type ReportOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -468,12 +467,6 @@ export type ReportOrderByRelevanceInput = {
   fields: Prisma.ReportOrderByRelevanceFieldEnum | Prisma.ReportOrderByRelevanceFieldEnum[]
   sort: Prisma.SortOrder
   search: string
-}
-
-export type ReportReporterIdxTargetTypeTargetIdCompoundUniqueInput = {
-  reporterIdx: bigint | number
-  targetType: string
-  targetId: bigint | number
 }
 
 export type ReportCountOrderByAggregateInput = {

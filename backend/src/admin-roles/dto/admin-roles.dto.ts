@@ -1,7 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, MinLength } from "class-validator";
+import { IsArray, IsBoolean, IsEmail, IsInt, IsOptional, IsString, MinLength, ValidateBy } from "class-validator";
 import { Type } from "class-transformer";
-import { PERMISSIONS } from "../../auth/permission.types";
+import { isAssignablePermission } from "../../auth/permission.types";
+
+/** 고정 권한(PERMISSIONS) 또는 메뉴 전용 권한(menu:<id>) */
+const IsAssignablePermission = () =>
+  ValidateBy(
+    { name: "isAssignablePermission", validator: { validate: isAssignablePermission } },
+    { each: true, message: "등록되지 않은 권한입니다." },
+  );
 
 export class CreateRoleDto {
   @ApiProperty({ example: "CS" })
@@ -16,7 +23,7 @@ export class CreateRoleDto {
 
   @ApiProperty({ example: ["user:read", "report:read"] })
   @IsArray()
-  @IsIn(PERMISSIONS, { each: true })
+  @IsAssignablePermission()
   permissions!: string[];
 }
 
@@ -30,7 +37,7 @@ export class UpdateRoleDto {
   @ApiPropertyOptional({ example: ["user:read", "report:read", "report:resolve"] })
   @IsOptional()
   @IsArray()
-  @IsIn(PERMISSIONS, { each: true })
+  @IsAssignablePermission()
   permissions?: string[];
 
   @ApiPropertyOptional({ example: [1, 3, 2, 5], description: "최상위 메뉴 ID 순서 배열 (역할별)" })

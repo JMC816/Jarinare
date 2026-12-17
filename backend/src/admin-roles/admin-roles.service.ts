@@ -60,15 +60,20 @@ export class AdminRolesService {
   async updateRole(id: bigint, dto: UpdateRoleDto, actor: AuthUser, ip: string | undefined) {
     const role = await this.prisma.adminRole.findUnique({ where: { id } });
     if (!role) throw new AppException(ErrorCode.NOT_FOUND, "역할을 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
-    if (role.code === "SUPER_ADMIN" && (dto.name || dto.permissions)) {
-      throw new AppException(ErrorCode.FORBIDDEN, "SUPER_ADMIN의 이름과 권한은 변경할 수 없습니다.", HttpStatus.FORBIDDEN);
+    if (role.code === "SUPER_ADMIN" && dto.name) {
+      throw new AppException(ErrorCode.FORBIDDEN, "SUPER_ADMIN의 이름은 변경할 수 없습니다.", HttpStatus.FORBIDDEN);
     }
+    // SUPER_ADMIN 은 권한 관리(admin:manage)를 항상 유지 — 스스로 권한 화면에 못 들어가게 되는 것 방지
+    const permissions =
+      dto.permissions && role.code === "SUPER_ADMIN" && !dto.permissions.includes("admin:manage")
+        ? [...dto.permissions, "admin:manage"]
+        : dto.permissions;
     const before = { name: role.name, permissions: role.permissions };
     const updated = await this.prisma.adminRole.update({
       where: { id },
       data: {
         ...(dto.name ? { name: dto.name } : {}),
-        ...(dto.permissions ? { permissions: dto.permissions } : {}),
+        ...(permissions ? { permissions } : {}),
         ...(dto.menuOrder !== undefined ? { menuOrder: dto.menuOrder } : {}),
       },
     });

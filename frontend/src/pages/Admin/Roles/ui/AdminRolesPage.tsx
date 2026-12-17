@@ -2,11 +2,13 @@
  * @role: pages — 어드민 역할·권한 관리
  * @rule: 레이아웃 조합 + 역할·메뉴·어드민·활동로그 관리 UI
  */
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import {
+  DndContext, DragOverlay, type DragEndEvent, type DragMoveEvent, type DragStartEvent,
+  type DropAnimation, PointerSensor, useSensor, useSensors,
+} from '@dnd-kit/core';
+import { SortableContext, useSortable } from '@dnd-kit/sortable';
 import AdminLayout from '@/widgets/Admin/Layout/ui/AdminLayout';
 import { useCurrentUser } from '@/features/Auth/hooks/useCurrentUser';
 import {
@@ -32,6 +34,120 @@ function computePermissions(menus: MenuTreeItem[], access: Record<number, Access
     if ((access[m.id] ?? 'none') !== 'none' && m.readPermission) perms.add(m.readPermission);
   }
   return [...perms];
+}
+
+// ── 메뉴 트리 드래그 유틸 (평탄화 → 이동 → 재구성) ───────────────────────────
+
+/** 하위 메뉴 한 단계 들여쓰기(px). 드래그 가로 이동량을 깊이로 환산할 때도 사용 */
+const MENU_INDENT = 25;
+
+type FlatMenu = { menu: MenuTreeItem; depth: number; parentId: number | null };
+
+/** 화면에 보이는 순서대로 평탄화. 접힌 메뉴·드래그 중인 메뉴의 하위는 제외 */
+function flattenVisible(
+  items: MenuTreeItem[], expanded: Set<number>, hideChildrenOf: number | null,
+  depth = 0, parentId: number | null = null,
+): FlatMenu[] {
+  return items.flatMap(menu => [
+    { menu, depth, parentId },
+    ...(expanded.has(menu.id) && menu.id !== hideChildrenOf
+      ? flattenVisible(menu.children, expanded, hideChildrenOf, depth + 1, menu.id)
+      : []),
+  ]);
+}
+
+/** 왼쪽으로 이만큼(px) 끌면 "상위로 빼기" 의도로 봄 */
+const NEST_INTENT_PX = 20;
+/** 상위 메뉴 행 높이 중 가운데 이 비율 구간에 겹치면 "하위로 넣기" (위·아래 가장자리는 사이에 끼우기) */
+const NEST_ZONE_EDGE = 0.25;
+
+type DropPlan =
+  | { kind: 'nest'; targetId: number }
+  | { kind: 'insert'; index: number; depth: number; parentId: number | null };
+
+/**
+ * 드래그 위치(포인터 y, 드래그 시작 시 측정한 행 위치 기준)로 놓을 결과를 계산
+ * - 상위 메뉴 행 가운데에 겹치면: 그 메뉴의 하위로 넣기
+ * - 그 외: 행 사이에 끼우기. 하위 메뉴들 사이면 하위, 상위 메뉴들 사이면 상위.
+ *   왼쪽으로 끌면 하위 메뉴들 사이에서도 상위로 빠짐 (그 그룹 바로 뒤에 배치)
+ * index 는 드래그 중인 메뉴를 뺀 목록 기준
+ */
+function planDrop(
+  flat: FlatMenu[], activeId: number, rects: Map<number, DOMRect>, y: number, offsetX: number,
+): DropPlan | null {
+  const active = flat.find(f => f.menu.id === activeId);
+  if (!active) return null;
+  const rest = flat.filter(f => f.menu.id !== activeId);
+  // 하위 메뉴를 가진 메뉴는 다른 메뉴 밑으로 넣지 않음 (2단계 초과 방지)
+  const canNest = active.menu.children.length === 0;
+
+  if (canNest) {
+    for (const f of rest) {
+      const r = rects.get(f.menu.id);
+      if (!r || f.depth !== 0) continue;
+      const edge = r.height * NEST_ZONE_EDGE;
+      if (y >= r.top + edge && y <= r.bottom - edge) return { kind: 'nest', targetId: f.menu.id };
+    }
+  }
+
+  let index = rest.findIndex(f => {
+    const r = rects.get(f.menu.id);
+    return !!r && y < r.top + r.height / 2;
+  });
+  if (index === -1) index = rest.length;
+  const prev = rest[index - 1];
+  const next = rest[index];
+
+  let depth: number;
+  if (!prev || !canNest || offsetX <= -NEST_INTENT_PX) depth = 0;
+  else if (next?.depth === 1) depth = 1;
+  else depth = prev.depth === 1 && prev.parentId === active.parentId ? 1 : 0;
+
+  const parentId = depth > 0 && prev ? (prev.depth > 0 ? prev.parentId : prev.menu.id) : null;
+  if (depth === 0) {
+    while (index < rest.length && rest[index].depth > 0) index++;
+  }
+  return { kind: 'insert', index, depth, parentId };
+}
+
+/** 드롭 계획을 평탄화 목록에 적용 → 새 평탄화 목록 + 새 상위 메뉴 id */
+function applyDrop(flat: FlatMenu[], activeId: number, plan: DropPlan) {
+  const active = flat.find(f => f.menu.id === activeId)!;
+  const rest = flat.filter(f => f.menu.id !== activeId);
+  if (plan.kind === 'nest') {
+    // 대상 메뉴의 (보이는) 하위 메뉴들 맨 뒤에 넣기
+    let at = rest.findIndex(f => f.menu.id === plan.targetId) + 1;
+    while (at < rest.length && rest[at].depth > 0) at++;
+    rest.splice(at, 0, { ...active, depth: 1, parentId: plan.targetId });
+    return { flat: rest, parentId: plan.targetId as number | null };
+  }
+  rest.splice(plan.index, 0, { ...active, depth: plan.depth, parentId: plan.parentId });
+  return { flat: rest, parentId: plan.parentId };
+}
+
+/** 평탄화 목록 → 트리. 화면에 안 보이던(접힌) 하위 메뉴는 원래 자리 그대로 유지 */
+function buildTreeFromFlat(flat: FlatMenu[], expanded: Set<number>, hideChildrenOf: number | null): MenuTreeItem[] {
+  const nodes = new Map<number, MenuTreeItem>();
+  const roots: MenuTreeItem[] = [];
+  for (const { menu, parentId } of flat) {
+    const childrenHidden = !expanded.has(menu.id) || menu.id === hideChildrenOf;
+    const node: MenuTreeItem = { ...menu, children: childrenHidden ? [...menu.children] : [] };
+    nodes.set(menu.id, node);
+    const parent = parentId !== null ? nodes.get(parentId) : undefined;
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
+/** menuOrder(상위·하위 전체 id 순서)로 트리 정렬. 목록에 없는 메뉴는 뒤로 */
+function sortTreeByOrder(items: MenuTreeItem[], order: number[]): MenuTreeItem[] {
+  const orderMap = new Map(order.map((id, i) => [id, i]));
+  const sortLevel = (list: MenuTreeItem[]): MenuTreeItem[] =>
+    [...list]
+      .sort((a, b) => (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity))
+      .map(m => ({ ...m, children: sortLevel(m.children) }));
+  return sortLevel(items);
 }
 
 
@@ -450,19 +566,22 @@ function RoleSelect({
 // ── 서브컴포넌트: 메뉴 행 ─────────────────────────────────────────────────
 
 function MenuRow({
-  menu, pendingAccess, onChange, disabled, depth = 0, dragHandleListeners, onEdit,
+  menu, pendingAccess, onChange, disabled, depth = 0, expanded, onToggle, onEdit, nestTarget,
 }: {
   menu: MenuTreeItem;
   pendingAccess: Record<number, AccessLevel>;
   onChange: (id: number, val: AccessLevel) => void;
   disabled: boolean;
   depth?: number;
-  dragHandleListeners?: React.HTMLAttributes<HTMLElement>;
+  expanded: boolean;
+  onToggle: () => void;
   onEdit?: (menu: MenuTreeItem) => void;
+  /** 드래그 중인 메뉴가 겹쳐서 이 메뉴의 하위로 들어갈 예정 */
+  nestTarget?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const isChecked = (pendingAccess[menu.id] ?? 'none') !== 'none';
   const hasChildren = menu.children.length > 0;
+  const isChild = depth > 0;
 
   const handleCheck = () => {
     if (disabled) return;
@@ -470,114 +589,96 @@ function MenuRow({
   };
 
   return (
-    <div>
-      <div
-        onClick={() => onEdit?.(menu)}
-        className={`flex items-center gap-3 rounded-lg px-3 py-4 bg-gray-50 hover:bg-gray-100 cursor-pointer
-          ${depth > 0 ? 'ml-4 border-l-2 border-gray-100' : ''}`}
-      >
-        {dragHandleListeners && depth === 0 ? (
-          <span className="shrink-0 text-gray-300" onClick={e => e.stopPropagation()}>
-            <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
-              <circle cx="7" cy="5" r="1.5" /><circle cx="13" cy="5" r="1.5" />
-              <circle cx="7" cy="10" r="1.5" /><circle cx="13" cy="10" r="1.5" />
-              <circle cx="7" cy="15" r="1.5" /><circle cx="13" cy="15" r="1.5" />
-            </svg>
-          </span>
-        ) : (
-          <span className="w-[14px] shrink-0" />
-        )}
-
-        {hasChildren ? (
-          <span
-            onClick={e => { e.stopPropagation(); setExpanded(v => !v); }}
-            className="shrink-0"
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-              className={`transition-transform ${isChecked ? 'text-gray-400' : 'text-gray-300'} ${expanded ? 'rotate-180' : ''}`}>
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </span>
-        ) : (
-          <span className="w-[13px] shrink-0" />
-        )}
-
-        <div onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>
-          <Checkbox checked={isChecked} onChange={handleCheck} disabled={disabled} />
-        </div>
-
-        {(() => {
-          const Icon = menu.icon ? ADMIN_ICON_MAP[menu.icon] : null;
-          return Icon
-            ? <Icon width={16} height={16} strokeWidth={2} className="shrink-0 text-gray-400" />
-            : <span className="w-4 shrink-0" />;
-        })()}
-
-        <span className={`flex-1 font-semibold text-gray-700 ${depth > 0 ? 'text-sm' : 'text-base'}`}>
-          {menu.name}
-          {hasChildren && isChecked && (
-            <span className="ml-1.5 text-sm font-normal text-gray-400">
-              {menu.children.filter(c => (pendingAccess[c.id] ?? 'none') !== 'none').length}/{menu.children.length}
-            </span>
-          )}
+    <div
+      onClick={() => onEdit?.(menu)}
+      // 하위 메뉴: 배경 없이 낮은 행 + 상위 메뉴의 화살표 열에서 └ 로 이어지도록 들여쓰기
+      style={isChild ? { paddingLeft: 12 + (depth - 1) * MENU_INDENT } : undefined}
+      className={`flex items-center gap-3 rounded-lg transition-[background-color,box-shadow] duration-200 ease-out
+        ${isChild ? 'py-2.5 pr-3 hover:bg-gray-50' : 'px-3 py-4 hover:bg-gray-100'}
+        ${nestTarget ? 'bg-lightBlue/50 ring-2 ring-inset ring-blue/30'
+          : !isChild ? 'bg-gray-50' : ''}`}
+    >
+      {!isChild ? (
+        <span className="shrink-0 text-gray-300">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor">
+            <circle cx="7" cy="5" r="1.5" /><circle cx="13" cy="5" r="1.5" />
+            <circle cx="7" cy="10" r="1.5" /><circle cx="13" cy="10" r="1.5" />
+            <circle cx="7" cy="15" r="1.5" /><circle cx="13" cy="15" r="1.5" />
+          </svg>
         </span>
+      ) : (
+        <span className="w-[14px] shrink-0" />
+      )}
 
+      {hasChildren ? (
+        <span
+          onClick={e => { e.stopPropagation(); onToggle(); }}
+          onPointerDown={e => e.stopPropagation()}
+          className="shrink-0 cursor-pointer"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+            className={`transition-transform ${isChecked ? 'text-gray-400' : 'text-gray-300'} ${expanded ? 'rotate-180' : ''}`}>
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </span>
+      ) : isChild ? (
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor"
+          strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
+          className="shrink-0 text-gray-300">
+          <path d="M3 1v6.5a2 2 0 0 0 2 2h6" />
+        </svg>
+      ) : (
+        <span className="w-[13px] shrink-0" />
+      )}
+
+      <div onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>
+        <Checkbox checked={isChecked} onChange={handleCheck} disabled={disabled} />
       </div>
 
-      {hasChildren && (
-        <div className={`grid transition-all duration-300 ease-in-out ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
-          <div className="overflow-hidden">
-            <div className="mt-0.5 space-y-0.5">
-              {menu.children.map(child => (
-                <MenuRow
-                  key={child.id}
-                  menu={child}
-                  pendingAccess={pendingAccess}
-                  onChange={onChange}
-                  disabled={disabled}
-                  depth={depth + 1}
-                  onEdit={onEdit}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      {(() => {
+        const Icon = menu.icon ? ADMIN_ICON_MAP[menu.icon] : null;
+        return Icon
+          ? <Icon width={16} height={16} strokeWidth={2} className="shrink-0 text-gray-400" />
+          : <span className="w-4 shrink-0" />;
+      })()}
+
+      <span className={`flex-1 ${isChild ? 'text-sm font-medium text-gray-600' : 'text-base font-semibold text-gray-700'}`}>
+        {menu.name}
+        {hasChildren && isChecked && (
+          <span className="ml-1.5 text-sm font-normal text-gray-400">
+            {menu.children.filter(c => (pendingAccess[c.id] ?? 'none') !== 'none').length}/{menu.children.length}
+          </span>
+        )}
+      </span>
+
     </div>
   );
 }
 
 // ── 서브컴포넌트: 역할별 권한 드래그 행 래퍼 ─────────────────────────────
+// 상위·하위 메뉴 모두 한 목록에서 드래그 → 순서 변경 / 하위로 넣기 / 상위로 빼기
 
 function SortableMenuRow({
-  menu, pendingAccess, onChange, disabled, onEdit,
-}: {
-  menu: MenuTreeItem;
-  pendingAccess: Record<number, AccessLevel>;
-  onChange: (id: number, val: AccessLevel) => void;
-  disabled: boolean;
-  onEdit?: (menu: MenuTreeItem) => void;
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: menu.id });
+  registerEl, ...props
+}: React.ComponentProps<typeof MenuRow> & { registerEl: (el: HTMLElement | null) => void }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useSortable({ id: props.menu.id });
   return (
     <div
-      ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1, cursor: isDragging ? 'grabbing' : 'grab' }}
+      ref={el => { setNodeRef(el); registerEl(el); }}
+      // 드래그 중에는 원래 자리를 흐리게 남기고, 실제로 움직이는 건 DragOverlay
+      className={`transition-opacity duration-200 ${isDragging ? 'opacity-30' : 'opacity-100'}`}
+      style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
       {...attributes}
       {...(listeners as React.HTMLAttributes<HTMLDivElement>)}
     >
-      <MenuRow
-        menu={menu}
-        pendingAccess={pendingAccess}
-        onChange={onChange}
-        disabled={disabled}
-        dragHandleListeners={listeners}
-        onEdit={onEdit}
-      />
+      <MenuRow {...props} />
     </div>
   );
 }
+
+/** 놓았을 때 끌던 메뉴가 새 자리로 미끄러져 들어가는 애니메이션 */
+const MENU_DROP_ANIMATION: DropAnimation = { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -980,6 +1081,14 @@ const AdminRolesPage = () => {
   const [saving, setSaving] = useState(false);
   const [saveResult, setSaveResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [localMenus, setLocalMenus] = useState<MenuTreeItem[]>([]);
+  const [expandedMenuIds, setExpandedMenuIds] = useState<Set<number>>(new Set());
+  const [drag, setDrag] = useState<{ activeId: number; startY: number; pointerY: number; offsetX: number } | null>(null);
+  const menuRowEls = useRef(new Map<number, HTMLElement>());
+  const menuRowRects = useRef(new Map<number, DOMRect>());
+  const menuListRef = useRef<HTMLDivElement>(null);
+  const menuListOffset = useRef(0);
+  /** 표시선이 사라질 때 맨 위로 튀지 않도록 마지막 위치 기억 */
+  const lastInsertLineY = useRef(0);
   const [pendingRoleIds, setPendingRoleIds] = useState<Record<string, string>>({});
   const [roleChangeErrors, setRoleChangeErrors] = useState<Record<string, string>>({});
   const [statusErrors, setStatusErrors] = useState<Record<string, string>>({});
@@ -1044,8 +1153,7 @@ const AdminRolesPage = () => {
     const role = roles.find(r => r.id === selectedRoleId);
     const menuOrder = role?.menuOrder;
     if (menuOrder?.length) {
-      const orderMap = new Map(menuOrder.map((id, i) => [id, i]));
-      setLocalMenus([...menus].sort((a, b) => (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity)));
+      setLocalMenus(sortTreeByOrder(menus, menuOrder));
     } else {
       setLocalMenus(menus);
     }
@@ -1053,7 +1161,6 @@ const AdminRolesPage = () => {
 
 
   const selectedRole = roles.find(r => r.id === selectedRoleId) ?? null;
-  const isSuper = selectedRole?.code === 'SUPER_ADMIN';
   const adminsForRole = allAdmins.filter(a => a.role?.code === selectedRole?.code);
 
   // 페이지 이탈 시 사이드바 실제 메뉴로 복원
@@ -1066,14 +1173,77 @@ const AdminRolesPage = () => {
   };
 
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIndex = localMenus.findIndex(m => m.id === Number(active.id));
-    const newIndex = localMenus.findIndex(m => m.id === Number(over.id));
-    if (oldIndex === -1 || newIndex === -1) return;
-    const reordered = arrayMove(localMenus, oldIndex, newIndex);
-    setLocalMenus(reordered.map((m, i) => ({ ...m, sortOrder: i })));
+  // ── 메뉴 드래그: 순서 변경 / 상위 메뉴에 겹치면 하위로 넣기 / 왼쪽으로 끌면 상위로 빼기 ──
+  const flatMenus = flattenVisible(localMenus, expandedMenuIds, drag?.activeId ?? null);
+  const dropPlan = drag
+    ? planDrop(flatMenus, drag.activeId, menuRowRects.current, drag.pointerY, drag.offsetX)
+    : null;
+
+  const toggleExpanded = (id: number) => {
+    setExpandedMenuIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  // 드래그 동안 다른 행은 움직이지 않으므로, 시작 직후(드래그 메뉴의 하위가 접힌 뒤) 위치로 판정.
+  // 스크롤 이동량은 dnd-kit delta 에 포함돼 있어 별도 보정 불필요
+  const dragActiveId = drag?.activeId ?? null;
+  useLayoutEffect(() => {
+    if (dragActiveId === null) return;
+    menuRowRects.current = new Map(
+      [...menuRowEls.current].map(([id, el]) => [id, el.getBoundingClientRect()]),
+    );
+    const list = menuListRef.current;
+    menuListOffset.current = list ? list.getBoundingClientRect().top - list.scrollTop : 0;
+  }, [dragActiveId]);
+
+  const handleDragStart = ({ active, activatorEvent }: DragStartEvent) => {
+    const startY = (activatorEvent as PointerEvent).clientY ?? 0;
+    setDrag({ activeId: Number(active.id), startY, pointerY: startY, offsetX: 0 });
+  };
+  const handleDragMove = ({ delta }: DragMoveEvent) => {
+    setDrag(prev => (prev ? { ...prev, pointerY: prev.startY + delta.y, offsetX: delta.x } : prev));
+  };
+
+  const handleDragEnd = ({ active }: DragEndEvent) => {
+    const activeId = Number(active.id);
+    const plan = dropPlan;
+    setDrag(null);
+    if (!plan) return;
+
+    const { flat, parentId } = applyDrop(flatMenus, activeId, plan);
+    setLocalMenus(buildTreeFromFlat(flat, expandedMenuIds, activeId));
+
+    // 다른 메뉴 밑으로 들어갔으면 그 메뉴를 펼쳐서 바로 보이게
+    if (parentId !== null) setExpandedMenuIds(prev => new Set(prev).add(parentId));
+
+    // 상위 메뉴가 바뀌었으면 저장 시 parentId 반영 (기존 메뉴 수정 대기분과 병합)
+    const original = flattenMenus(menus).find(m => m.id === activeId);
+    const activeMenu = flatMenus.find(f => f.menu.id === activeId)!.menu;
+    if (findParentId(menus, activeId) !== parentId) {
+      setPendingMenuEdits(prev => ({
+        ...prev,
+        [activeId]: {
+          ...(prev[activeId] ?? { name: activeMenu.name, path: activeMenu.path, icon: activeMenu.icon }),
+          parentId,
+        },
+      }));
+    } else {
+      // 원래 상위로 되돌아온 경우: 이름 등 다른 수정이 없으면 대기분 제거
+      setPendingMenuEdits(prev => {
+        const edit = prev[activeId];
+        if (!edit) return prev;
+        const next = { ...prev };
+        const base = original ?? activeMenu;
+        const untouched = edit.name === base.name && edit.path === base.path && edit.icon === base.icon;
+        if (untouched) delete next[activeId];
+        else next[activeId] = { ...edit, parentId };
+        return next;
+      });
+    }
     // DB 저장·사이드바 갱신은 저장 버튼에서 처리
   };
 
@@ -1095,13 +1265,16 @@ const AdminRolesPage = () => {
       const checkedReadPerms = computePermissions(menus, pendingAccess);
 
       const permissions = [...new Set([...otherPerms, ...checkedReadPerms])];
+      // 상위·하위 전체 메뉴 id 순서 (하위 메뉴 순서도 역할별로 저장)
+      const nextOrder = flattenMenus(localMenus).map(m => m.id);
+      const serverOrder = flattenMenus(menus).map(m => m.id);
       const prevOrder = role?.menuOrder ?? [];
-      const orderChanged = localMenus.some((m, i) => m.id !== (menus[i]?.id ?? -1)) ||
-        localMenus.some((m, i) => m.id !== (prevOrder[i] ?? -1));
+      const orderChanged = nextOrder.some((id, i) => id !== (serverOrder[i] ?? -1)) ||
+        nextOrder.some((id, i) => id !== (prevOrder[i] ?? -1));
 
       await updateRoleApi(selectedRoleId, {
-        ...(!isSuper ? { permissions } : {}),
-        ...(orderChanged ? { menuOrder: localMenus.map(m => m.id) } : {}),
+        permissions,
+        ...(orderChanged ? { menuOrder: nextOrder } : {}),
       });
 
       // 메뉴 수정 사항 반영
@@ -1219,21 +1392,84 @@ const AdminRolesPage = () => {
                     </button>
                   </div>
                 </div>
-                <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-                  <SortableContext items={localMenus.map(m => m.id)} strategy={verticalListSortingStrategy}>
-                    <div className="flex-1 overflow-y-auto space-y-1.5">
-                      {localMenus.map(menu => (
-                        <SortableMenuRow
-                          key={menu.id}
-                          menu={menu}
-                          pendingAccess={pendingAccess}
-                          onChange={handleAccessChange}
-                          disabled={menu.code === 'admin-roles' || isSuper}
-                          onEdit={m => setEditMenuTarget(m)}
-                        />
-                      ))}
+                <DndContext
+                  sensors={sensors}
+                  onDragStart={handleDragStart}
+                  onDragMove={handleDragMove}
+                  onDragEnd={handleDragEnd}
+                  onDragCancel={() => setDrag(null)}
+                >
+                  {/* 드래그 중 다른 행은 제자리 고정 — 끄는 메뉴는 위에 떠서 따라오고, 놓을 위치는 파란 선/강조로 표시 */}
+                  <SortableContext items={flatMenus.map(f => f.menu.id)} strategy={() => null}>
+                    <div ref={menuListRef} className="relative flex flex-1 flex-col gap-1 overflow-y-auto">
+                      {flatMenus.map(({ menu, depth, parentId }) => {
+                        const parentCode = parentId !== null ? flatMenus.find(f => f.menu.id === parentId)?.menu.code : undefined;
+                        return (
+                          <SortableMenuRow
+                            key={menu.id}
+                            menu={menu}
+                            depth={depth}
+                            expanded={expandedMenuIds.has(menu.id)}
+                            onToggle={() => toggleExpanded(menu.id)}
+                            pendingAccess={pendingAccess}
+                            onChange={handleAccessChange}
+                            disabled={menu.code === 'admin-roles' || parentCode === 'admin-roles'}
+                            onEdit={m => setEditMenuTarget(m)}
+                            nestTarget={dropPlan?.kind === 'nest' && dropPlan.targetId === menu.id}
+                            registerEl={el => {
+                              if (el) menuRowEls.current.set(menu.id, el);
+                              else menuRowEls.current.delete(menu.id);
+                            }}
+                          />
+                        );
+                      })}
+
+                      {/* 끼워 넣을 위치 표시선 — 하나만 두고 위치를 부드럽게 이동 */}
+                      {(() => {
+                        const rest = drag ? flatMenus.filter(f => f.menu.id !== drag.activeId) : [];
+                        let y: number | null = null;
+                        let lineDepth = 0;
+                        if (dropPlan?.kind === 'insert' && rest.length > 0) {
+                          const rects = menuRowRects.current;
+                          const target = rest[dropPlan.index];
+                          const r = target ? rects.get(target.menu.id) : rects.get(rest[rest.length - 1].menu.id);
+                          if (r) y = (target ? r.top - 3 : r.bottom + 1) - menuListOffset.current;
+                          lineDepth = dropPlan.depth;
+                        }
+                        if (y !== null) lastInsertLineY.current = y;
+                        return (
+                          <div
+                            className="pointer-events-none absolute right-0 top-0 h-0.5 rounded-full bg-blue/40 transition-[transform,left,opacity] duration-150 ease-out"
+                            style={{
+                              transform: `translateY(${y ?? lastInsertLineY.current}px)`,
+                              left: lineDepth > 0 ? 12 + 14 + 12 : 0,
+                              opacity: y === null ? 0 : 1,
+                            }}
+                          />
+                        );
+                      })()}
                     </div>
                   </SortableContext>
+
+                  <DragOverlay dropAnimation={MENU_DROP_ANIMATION}>
+                    {(() => {
+                      const activeFlat = drag ? flatMenus.find(f => f.menu.id === drag.activeId) : undefined;
+                      if (!activeFlat) return null;
+                      return (
+                        <div className="scale-95 cursor-grabbing rounded-lg bg-white shadow-xl ring-1 ring-blue/30">
+                          <MenuRow
+                            menu={activeFlat.menu}
+                            depth={activeFlat.depth}
+                            expanded={false}
+                            onToggle={() => {}}
+                            pendingAccess={pendingAccess}
+                            onChange={() => {}}
+                            disabled
+                          />
+                        </div>
+                      );
+                    })()}
+                  </DragOverlay>
                 </DndContext>
               </div>
 

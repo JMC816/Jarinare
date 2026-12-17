@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsBoolean, IsInt, IsOptional, IsString, Min, MinLength, ValidateIf } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, IsString, Min, MinLength, ValidateBy, ValidateIf } from "class-validator";
+import { isAssignablePermission } from "../../auth/permission.types";
 
 export class CreateMenuDto {
   @ApiProperty({ example: "통계" })
@@ -27,11 +28,13 @@ export class CreateMenuDto {
   @ApiPropertyOptional({ example: "stats:read" })
   @IsOptional()
   @IsString()
+  @ValidateBy({ name: "isAssignablePermission", validator: { validate: isAssignablePermission } }, { message: "등록되지 않은 권한입니다." })
   readPermission?: string;
 
   @ApiPropertyOptional({ example: "stats:manage" })
   @IsOptional()
   @IsString()
+  @ValidateBy({ name: "isAssignablePermission", validator: { validate: isAssignablePermission } }, { message: "등록되지 않은 권한입니다." })
   managePermission?: string;
 }
 
@@ -75,10 +78,12 @@ export class UpdateMenuDto {
   @ApiPropertyOptional({ example: "stats:read" })
   @IsOptional()
   @IsString()
+  @ValidateBy({ name: "isAssignablePermission", validator: { validate: isAssignablePermission } }, { message: "등록되지 않은 권한입니다." })
   readPermission?: string;
 
   @ApiPropertyOptional({ example: "stats:manage" })
   @IsOptional()
   @IsString()
+  @ValidateBy({ name: "isAssignablePermission", validator: { validate: isAssignablePermission } }, { message: "등록되지 않은 권한입니다." })
   managePermission?: string;
 }

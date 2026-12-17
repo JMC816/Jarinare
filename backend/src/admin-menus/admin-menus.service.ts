@@ -5,6 +5,7 @@ import { AuditService } from "../audit/audit.service";
 import { PrismaService } from "../prisma/prisma.service";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import type { CreateMenuDto, UpdateMenuDto } from "./dto/admin-menus.dto";
+import { menuPermission } from "../auth/permission.types";
 
 export type AccessLevel = "none" | "read" | "manage";
 
@@ -104,11 +105,13 @@ export class AdminMenusService {
       ? (menuOrder as number[])
       : (JSON.parse(menuOrder as string) as number[]);
     const orderMap = new Map(ids.map((id, i) => [id, i]));
-    return [...tree].sort((a, b) => {
-      const ai = orderMap.get(a.id) ?? Infinity;
-      const bi = orderMap.get(b.id) ?? Infinity;
-      return ai - bi;
-    });
+    // 상위·하위 모두 menuOrder 순서로 정렬. menuOrder 에 없는 메뉴는 뒤로 가며
+    // 안정 정렬이라 기존 sortOrder 순서를 유지한다 (상위만 담긴 예전 menuOrder 호환).
+    const sortLevel = (items: MenuTreeItem[]): MenuTreeItem[] =>
+      [...items]
+        .sort((a, b) => (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity))
+        .map((item) => ({ ...item, children: sortLevel(item.children) }));
+    return sortLevel(tree);
   }
 
   async getMyMenus(user: AuthUser): Promise<MenuTreeItem[]> {
@@ -199,22 +202,28 @@ export class AdminMenusService {
       : 0;
 
     const code = dto.path.replace(/^\//, "").replace(/\//g, "-") || dto.name;
-    const pathCode = dto.path
-      .replace(/^\/admin\//, "")
-      .replace(/^\//, "")
-      .replace(/\//g, "-") || dto.name.toLowerCase().replace(/\s+/g, "-");
 
-    const menu = await this.prisma.adminMenu.create({
-      data: {
-        name: dto.name,
-        path: dto.path,
-        code,
-        icon: dto.icon ?? null,
-        parentId: dto.parentId ?? null,
-        sortOrder: nextOrder,
-        readPermission: dto.readPermission ?? null,
-        managePermission: dto.managePermission ?? `${pathCode}:manage`,
-      },
+    // 조회 권한 미지정 시 메뉴 전용 권한(menu:<id>)을 만든다
+    // — 역할별 권한 체크박스가 이 값을 역할에 넣고 빼므로, 없으면 체크해도 저장되지 않음
+    const menu = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.adminMenu.create({
+        data: {
+          name: dto.name,
+          path: dto.path,
+          code,
+          icon: dto.icon ?? null,
+          parentId: dto.parentId ?? null,
+          sortOrder: nextOrder,
+          readPermission: dto.readPermission ?? null,
+          // 등록된 권한만 허용 — 임의로 만든 "xxx:manage" 는 역할에 저장할 수 없음
+          managePermission: dto.managePermission ?? null,
+        },
+      });
+      if (created.readPermission) return created;
+      return tx.adminMenu.update({
+        where: { id: created.id },
+        data: { readPermission: menuPermission(created.id) },
+      });
     });
 
     this.audit.log({

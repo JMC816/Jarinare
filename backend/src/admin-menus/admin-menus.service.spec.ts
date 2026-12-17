@@ -58,3 +58,66 @@ describe("AdminMenusService.computeAccess", () => {
     });
   });
 });
+
+describe("AdminMenusService.createMenu 메뉴 전용 권한", () => {
+  const actor = { idx: 1, email: "a@a.com", role: "super_admin" } as any;
+
+  function setup() {
+    const prisma: any = {
+      adminMenu: {
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 21, ...data })),
+        update: jest.fn().mockImplementation(({ where, data }: any) =>
+          Promise.resolve({ id: where.id, name: "신고관리", path: "/admin/reports", parentId: null, ...data }),
+        ),
+      },
+    };
+    prisma.$transaction = jest.fn((fn: (tx: any) => unknown) => fn(prisma));
+    const service = new AdminMenusService(prisma, { log: jest.fn() } as any);
+    return { prisma, service };
+  }
+
+  it("조회 권한 미지정 시 menu:<id> 를 부여하고 임의 manage 권한은 만들지 않는다", async () => {
+    const { prisma, service } = setup();
+    const menu = await service.createMenu({ name: "신고관리", path: "/admin/reports" }, actor, undefined);
+    expect(prisma.adminMenu.create.mock.calls[0][0].data).toMatchObject({ readPermission: null, managePermission: null });
+    expect(prisma.adminMenu.update).toHaveBeenCalledWith({ where: { id: 21 }, data: { readPermission: "menu:21" } });
+    expect(menu.readPermission).toBe("menu:21");
+  });
+
+  it("조회 권한을 지정하면 그대로 쓴다", async () => {
+    const { prisma, service } = setup();
+    await service.createMenu({ name: "신고관리", path: "/admin/reports", readPermission: "report:read" }, actor, undefined);
+    expect(prisma.adminMenu.create.mock.calls[0][0].data.readPermission).toBe("report:read");
+    expect(prisma.adminMenu.update).not.toHaveBeenCalled();
+  });
+
+  it("새 메뉴는 어떤 역할에도 체크되지 않은 상태 — 권한을 넣으면 보인다", () => {
+    const service = makeService();
+    expect(computeAccess(service, "menu:21", null, ["report:read"])).toBe("none");
+    expect(computeAccess(service, "menu:21", null, ["report:read", "menu:21"])).toBe("read");
+  });
+});
+
+describe("AdminMenusService.applyMenuOrder 하위 메뉴 순서", () => {
+  const node = (id: number, children: any[] = []) => ({ id, children }) as any;
+  const ids = (items: any[]): any[] => items.map((m) => [m.id, ids(m.children)]);
+  const apply = (tree: any[], order: unknown) =>
+    (makeService() as any).applyMenuOrder(tree, order);
+
+  it("menuOrder 에 담긴 순서대로 상위·하위 모두 정렬한다", () => {
+    const tree = [node(1, [node(11), node(12), node(13)]), node(2)];
+    expect(ids(apply(tree, [2, 1, 13, 11, 12]))).toEqual([
+      [2, []],
+      [1, [[13, []], [11, []], [12, []]]],
+    ]);
+  });
+
+  it("상위만 담긴 예전 menuOrder 는 하위 메뉴 기존 순서를 유지한다", () => {
+    const tree = [node(1, [node(11), node(12)]), node(2)];
+    expect(ids(apply(tree, [2, 1]))).toEqual([
+      [2, []],
+      [1, [[11, []], [12, []]]],
+    ]);
+  });
+});

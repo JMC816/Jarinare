@@ -9,6 +9,9 @@ const REASON_OPTIONS: { code: ReportReasonCode; label: string }[] = [
   { code: 'etc',     label: '기타' },
 ];
 
+/** 백엔드 CreateReportDto.detail @MaxLength(500) 과 동일 */
+const MAX_DETAIL = 500;
+
 interface Props {
   targetType: ReportTargetType;
   targetId: number;
@@ -60,15 +63,27 @@ const ReportModal = ({ targetType, targetId, onClose }: Props) => {
                 </button>
               ))}
             </div>
-            {reasonCode === 'etc' && (
-              <textarea
-                value={detail}
-                onChange={e => setDetail(e.target.value)}
-                placeholder="신고 내용을 입력해주세요 (선택)"
-                maxLength={500}
-                rows={3}
-                className="mb-3 w-full resize-none rounded-sm border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-blue focus:outline-none"
-              />
+            {reasonCode && (
+              <div className="mb-3">
+                <textarea
+                  value={detail}
+                  onChange={(e) =>
+                    setDetail(e.target.value.slice(0, MAX_DETAIL))
+                  }
+                  placeholder={`신고 내용을 입력해주세요 (선택, 최대 ${MAX_DETAIL}자)`}
+                  maxLength={MAX_DETAIL}
+                  rows={3}
+                  className="w-full resize-none rounded-sm border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-blue focus:outline-none"
+                />
+                <div className="mt-1 flex justify-between text-xs text-gray-400">
+                  <span>최대 {MAX_DETAIL}자까지 작성할 수 있습니다.</span>
+                  <span
+                    className={detail.length >= MAX_DETAIL ? 'text-red' : ''}
+                  >
+                    {detail.length}/{MAX_DETAIL}
+                  </span>
+                </div>
+              </div>
             )}
             {error && <p className="mb-2 text-xs text-red">{error}</p>}
             <div className="flex gap-2">

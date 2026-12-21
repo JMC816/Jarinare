@@ -1,6 +1,12 @@
 import { AdminReportsService, periodStart } from "./admin-reports.service";
 import { PERMISSIONS_KEY } from "../auth/decorators/permissions.decorator";
 import { AdminReportsController } from "./admin-reports.controller";
+import { ReportsController } from "./reports.controller";
+import { ResolvePostReportsDto } from "./dto/admin-reports.dto";
+import { plainToInstance } from "class-transformer";
+import { validate } from "class-validator";
+import { ThrottlerGuard } from "@nestjs/throttler";
+import { GUARDS_METADATA } from "@nestjs/common/constants";
 
 const actor = { idx: 1, email: "a@a.com", role: "super_admin" } as any;
 
@@ -10,6 +16,7 @@ function make(overrides: Record<string, any> = {}) {
       groupBy: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
       count: jest.fn().mockResolvedValue(0),
+      findFirst: jest.fn().mockResolvedValue(null),
       updateMany: jest.fn().mockResolvedValue({ count: 2 }),
     },
     board: {
@@ -22,15 +29,17 @@ function make(overrides: Record<string, any> = {}) {
       findUnique: jest.fn().mockResolvedValue(null),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
-    user: { findMany: jest.fn().mockResolvedValue([]) },
+    user: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue(null) },
     adminAuditLog: { count: jest.fn().mockResolvedValue(0) },
     ...overrides,
   };
   // 인터랙티브 트랜잭션 — 콜백에 prisma 자신을 tx 로 넘긴다
   prisma.$transaction = jest.fn((fn: (tx: any) => unknown) => fn(prisma));
   const audit = { log: jest.fn() };
-  const service = new AdminReportsService(prisma, audit as any);
-  return { prisma, audit, service };
+  const adminUsers = { suspendUser: jest.fn().mockResolvedValue({ success: true }) };
+  const rolePermissions = { hasPermission: jest.fn().mockResolvedValue(true) };
+  const service = new AdminReportsService(prisma, audit as any, adminUsers as any, rolePermissions as any);
+  return { prisma, audit, service, adminUsers, rolePermissions };
 }
 
 describe("periodStart (KST)", () => {
@@ -155,7 +164,7 @@ describe("AdminReportsService.listReportedTargets (post)", () => {
 describe("AdminReportsService.resolveTargetReports", () => {
   it("미처리 신고가 없으면 409 를 던지고 아무것도 바꾸지 않는다", async () => {
     const { service, prisma, audit } = make();
-    await expect(service.resolveTargetReports("post", 10n, "hide", undefined, actor, undefined)).rejects.toMatchObject({
+    await expect(service.resolveTargetReports("post", 10n, "hide", "메모", actor, undefined)).rejects.toMatchObject({
       status: 409,
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -180,7 +189,7 @@ describe("AdminReportsService.resolveTargetReports", () => {
     const { service, prisma, audit } = make();
     prisma.report.findMany.mockResolvedValue([{ id: 1n }]);
     prisma.report.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.resolveTargetReports("post", 10n, "hide", undefined, actor, undefined)).rejects.toMatchObject({
+    await expect(service.resolveTargetReports("post", 10n, "hide", "메모", actor, undefined)).rejects.toMatchObject({
       status: 409,
     });
     expect(prisma.board.updateMany).not.toHaveBeenCalled();
@@ -190,7 +199,7 @@ describe("AdminReportsService.resolveTargetReports", () => {
   it("reject: REJECTED 로 바꾸고 게시글은 건드리지 않는다", async () => {
     const { service, prisma, audit } = make();
     prisma.report.findMany.mockResolvedValue([{ id: 1n }]);
-    await service.resolveTargetReports("post", 10n, "reject", undefined, actor, undefined);
+    await service.resolveTargetReports("post", 10n, "reject", "메모", actor, undefined);
 
     expect(prisma.report.updateMany.mock.calls[0][0].data).toMatchObject({ status: "REJECTED", action: null });
     expect(prisma.board.updateMany).not.toHaveBeenCalled();
@@ -229,7 +238,7 @@ describe("댓글 신고 관리", () => {
   it("댓글 숨김: 댓글을 숨기고 게시글은 건드리지 않는다", async () => {
     const { service, prisma, audit } = make();
     prisma.report.findMany.mockResolvedValue([{ id: 3n }]);
-    await service.resolveTargetReports("comment", 55n, "hide", undefined, actor, undefined);
+    await service.resolveTargetReports("comment", 55n, "hide", "메모", actor, undefined);
 
     expect(prisma.report.findMany.mock.calls[0][0].where).toMatchObject({ targetType: { in: ["comment"] }, targetId: 55n });
     expect(prisma.comment.updateMany).toHaveBeenCalledWith({ where: { id: 55n }, data: { isHidden: true } });
@@ -313,6 +322,215 @@ describe("AdminReportsService.getTargetReportStats — 하루 평균 처리 수"
   });
 });
 
+describe("ResolvePostReportsDto — 처리 메모 필수", () => {
+  const errorsOf = async (body: object) =>
+    (await validate(plainToInstance(ResolvePostReportsDto, body))).map((e) => e.property);
+
+  it.each([[{}], [{ memo: "" }], [{ memo: "   " }]])("메모가 없거나 공백뿐이면 거부: %j", async (body) => {
+    expect(await errorsOf(body)).toEqual(["memo"]);
+  });
+
+  it("앞뒤 공백을 지운 메모는 통과", async () => {
+    const dto = plainToInstance(ResolvePostReportsDto, { memo: "  홍보글  " });
+    expect(await validate(dto)).toEqual([]);
+    expect(dto.memo).toBe("홍보글");
+  });
+
+  it("500자를 넘으면 거부", async () => {
+    expect(await errorsOf({ memo: "가".repeat(501) })).toEqual(["memo"]);
+  });
+});
+
+describe("AdminReportsService.hideTargetReports — 작성자 정지", () => {
+  const until = "2099-01-01T00:00:00.000Z";
+
+  it("suspendUntil 이 없으면 정지하지 않고 숨김만 한다", async () => {
+    const { service, prisma, adminUsers } = make();
+    prisma.report.findMany.mockResolvedValue([{ id: 1n }]);
+    const res = await service.hideTargetReports("post", 10n, { memo: "홍보글" }, actor, undefined);
+    expect(adminUsers.suspendUser).not.toHaveBeenCalled();
+    expect(res).toMatchObject({ status: "RESOLVED", suspendedAuthorIdx: null });
+  });
+
+  it("작성자를 회원 관리 suspendUser 로 정지한 뒤 숨긴다 — 사유는 처리 메모", async () => {
+    const { service, prisma, adminUsers, rolePermissions } = make();
+    prisma.report.count.mockResolvedValue(1);
+    prisma.report.findMany.mockResolvedValue([{ id: 1n }]);
+    prisma.board.findUnique.mockResolvedValue({ authorIdx: 7n });
+    const res = await service.hideTargetReports("post", 10n, { memo: "홍보글", suspendUntil: until }, actor, "1.1.1.1");
+
+    expect(rolePermissions.hasPermission).toHaveBeenCalledWith("super_admin", "user:suspend");
+    expect(adminUsers.suspendUser).toHaveBeenCalledWith(7n, { until, reason: "홍보글" }, actor, "1.1.1.1");
+    expect(adminUsers.suspendUser.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.report.updateMany.mock.invocationCallOrder[0],
+    );
+    expect(res).toMatchObject({ suspendedAuthorIdx: "7" });
+  });
+
+  it("댓글이면 댓글 작성자를 정지", async () => {
+    const { service, prisma, adminUsers } = make();
+    prisma.report.count.mockResolvedValue(1);
+    prisma.report.findMany.mockResolvedValue([{ id: 1n }]);
+    prisma.comment.findUnique.mockResolvedValue({ authorIdx: 8n });
+    await service.hideTargetReports("comment", 55n, { memo: "욕설", suspendUntil: until }, actor, undefined);
+    expect(adminUsers.suspendUser.mock.calls[0][0]).toBe(8n);
+  });
+
+  it("user:suspend 권한이 없으면 403, 정지·숨김 모두 안 함", async () => {
+    const { service, prisma, adminUsers, rolePermissions } = make();
+    prisma.report.count.mockResolvedValue(1);
+    rolePermissions.hasPermission.mockResolvedValue(false);
+    await expect(
+      service.hideTargetReports("post", 10n, { memo: "홍보글", suspendUntil: until }, actor, undefined),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(adminUsers.suspendUser).not.toHaveBeenCalled();
+    expect(prisma.report.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("정지가 실패하면(자기 자신·어드민 계정 등) 숨기지 않는다", async () => {
+    const { service, prisma, adminUsers } = make();
+    prisma.report.count.mockResolvedValue(1);
+    prisma.board.findUnique.mockResolvedValue({ authorIdx: 1n });
+    adminUsers.suspendUser.mockRejectedValue(Object.assign(new Error("자기 자신"), { status: 403 }));
+    await expect(
+      service.hideTargetReports("post", 10n, { memo: "홍보글", suspendUntil: until }, actor, undefined),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(prisma.report.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("처리할 신고가 없으면 정지하지 않고 409", async () => {
+    const { service, adminUsers } = make();
+    await expect(
+      service.hideTargetReports("post", 10n, { memo: "홍보글", suspendUntil: until }, actor, undefined),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(adminUsers.suspendUser).not.toHaveBeenCalled();
+  });
+
+  it("정지 사유 칸(255자)보다 긴 메모면 400", async () => {
+    const { service, prisma, adminUsers } = make();
+    prisma.report.count.mockResolvedValue(1);
+    await expect(
+      service.hideTargetReports("post", 10n, { memo: "가".repeat(256), suspendUntil: until }, actor, undefined),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(adminUsers.suspendUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("AdminReportsService.revertTargetReports — 숨김 해제 / 다시 검토", () => {
+  const handledAt = new Date("2026-12-20T01:00:00Z");
+  const hiddenBatch = { status: "RESOLVED", action: "hide", handlerIdx: 3n, handlerMemo: "홍보글", handledAt };
+  const rejectedBatch = { status: "REJECTED", action: null, handlerIdx: 3n, handlerMemo: "문제 없음", handledAt };
+
+  it("unhide: 숨김 묶음을 반려로 바꾸고 게시글을 다시 노출", async () => {
+    const { service, prisma, audit } = make();
+    prisma.report.findFirst.mockResolvedValue(hiddenBatch);
+    prisma.board.findUnique.mockResolvedValue({ isHidden: true });
+    const res = await service.revertTargetReports("post", 10n, "unhide", "오판", actor, undefined);
+
+    expect(prisma.report.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { targetId: 10n, status: "RESOLVED", action: "hide", handledAt },
+      data: { status: "REJECTED", action: null, handlerIdx: 1n, handlerMemo: "오판" },
+    });
+    expect(prisma.board.updateMany).toHaveBeenCalledWith({ where: { id: 10n }, data: { isHidden: false } });
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: "report.unhide_post", reason: "오판" }));
+    expect(res).toMatchObject({ mode: "unhide", revertedCount: 2 });
+  });
+
+  it("unhide: 숨김 뒤 새 신고를 반려해 마지막 처리가 반려여도, 마지막 숨김 묶음을 찾아 해제한다", async () => {
+    const { service, prisma } = make();
+    prisma.board.findUnique.mockResolvedValue({ isHidden: true });
+    prisma.report.findFirst.mockResolvedValue(hiddenBatch);
+    await service.revertTargetReports("post", 10n, "unhide", "오판", actor, undefined);
+    expect(prisma.report.findFirst.mock.calls[0][0].where).toMatchObject({ status: "RESOLVED", action: "hide" });
+    expect(prisma.board.updateMany).toHaveBeenCalledWith({ where: { id: 10n }, data: { isHidden: false } });
+  });
+
+  it("unhide: 숨김 상태가 아니면(이미 노출·삭제됨) 409", async () => {
+    const { service, prisma } = make();
+    prisma.report.findFirst.mockResolvedValue(hiddenBatch);
+    for (const state of [{ isHidden: false }, null]) {
+      prisma.board.findUnique.mockResolvedValue(state);
+      await expect(service.revertTargetReports("post", 10n, "unhide", "x", actor, undefined)).rejects.toMatchObject({
+        status: 409,
+      });
+    }
+    expect(prisma.report.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("unhide: 신고 처리로 숨긴 적이 없으면(게시판 관리에서 숨김) 409", async () => {
+    const { service, prisma } = make();
+    prisma.board.findUnique.mockResolvedValue({ isHidden: true });
+    await expect(service.revertTargetReports("post", 10n, "unhide", "x", actor, undefined)).rejects.toMatchObject({
+      status: 409,
+      message: "신고 처리로 숨긴 대상이 아닙니다.",
+    });
+    expect(prisma.report.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("reopen: 숨김 묶음을 미처리로 되돌리고 처리자 정보를 지우며 게시글도 다시 노출", async () => {
+    const { service, prisma } = make();
+    prisma.report.findFirst.mockResolvedValue(hiddenBatch);
+    await service.revertTargetReports("post", 10n, "reopen", "재검토", actor, undefined);
+    expect(prisma.report.updateMany.mock.calls[0][0].data).toEqual({
+      status: "RECEIVED", action: null, handlerIdx: null, handlerMemo: null, handledAt: null,
+    });
+    expect(prisma.board.updateMany).toHaveBeenCalledWith({ where: { id: 10n }, data: { isHidden: false } });
+  });
+
+  it("reopen: 반려 묶음이면 신고만 되돌리고 댓글은 건드리지 않음", async () => {
+    const { service, prisma } = make();
+    prisma.report.findFirst.mockResolvedValue(rejectedBatch);
+    await service.revertTargetReports("comment", 55n, "reopen", "재검토", actor, undefined);
+    expect(prisma.report.updateMany).toHaveBeenCalled();
+    expect(prisma.comment.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("미처리 신고가 있으면 409", async () => {
+    const { service, prisma } = make();
+    prisma.report.count.mockResolvedValue(1);
+    prisma.report.findFirst.mockResolvedValue(hiddenBatch);
+    await expect(service.revertTargetReports("post", 10n, "reopen", "x", actor, undefined)).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it("처리 내역이 없으면 409", async () => {
+    const { service } = make();
+    await expect(service.revertTargetReports("post", 10n, "reopen", "x", actor, undefined)).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it("그 사이 다른 관리자가 바꿨으면 409, 노출·기록 없음", async () => {
+    const { service, prisma, audit } = make();
+    prisma.report.findFirst.mockResolvedValue(hiddenBatch);
+    prisma.board.findUnique.mockResolvedValue({ isHidden: true });
+    prisma.report.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.revertTargetReports("post", 10n, "unhide", "x", actor, undefined)).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(prisma.board.updateMany).not.toHaveBeenCalled();
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+});
+
+describe("AdminReportsService.getReportedTarget — 마지막 처리 정보", () => {
+  it("처리 메모·처리한 관리자·처리 일시·건수를 반환", async () => {
+    const { service, prisma } = make();
+    const handledAt = new Date("2026-12-20T01:00:00Z");
+    prisma.report.count.mockResolvedValue(2);
+    prisma.report.groupBy.mockResolvedValue([]);
+    prisma.report.findFirst.mockResolvedValue({
+      status: "RESOLVED", action: "hide", handlerIdx: 3n, handlerMemo: "홍보글", handledAt,
+    });
+    prisma.user.findUnique.mockResolvedValue({ name: "운영자" });
+    const res = await service.getReportedTarget("post", 10n, {});
+    expect(res.lastHandling).toEqual({
+      status: "RESOLVED", action: "hide", memo: "홍보글", handlerIdx: "3", handlerName: "운영자", handledAt, count: 2,
+    });
+  });
+});
+
 describe("AdminReportsController 권한", () => {
   const perm = (method: keyof AdminReportsController) =>
     Reflect.getMetadata(PERMISSIONS_KEY, AdminReportsController.prototype[method]);
@@ -327,5 +545,15 @@ describe("AdminReportsController 권한", () => {
     expect(perm("getReportedComment")).toEqual(["report:read"]);
     expect(perm("hideComment")).toEqual(["report:resolve"]);
     expect(perm("rejectComment")).toEqual(["report:resolve"]);
+    expect(perm("unhidePost")).toEqual(["report:resolve"]);
+    expect(perm("reopenPost")).toEqual(["report:resolve"]);
+    expect(perm("unhideComment")).toEqual(["report:resolve"]);
+    expect(perm("reopenComment")).toEqual(["report:resolve"]);
+  });
+});
+
+describe("ReportsController — 신고 접수 횟수 제한", () => {
+  it("신고 접수에 ThrottlerGuard 가 걸려 있다", () => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, ReportsController.prototype.create)).toEqual([ThrottlerGuard]);
   });
 });

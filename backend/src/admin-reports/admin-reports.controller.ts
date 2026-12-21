@@ -7,6 +7,7 @@ import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { AdminReportsService } from "./admin-reports.service";
 import {
+  HideTargetReportsDto,
   RejectReportDto,
   ReportedPostDetailQueryDto,
   ReportedPostListQueryDto,
@@ -64,11 +65,11 @@ export class AdminReportsController {
   @Permissions("report:resolve")
   hidePost(
     @Param("boardId") boardId: string,
-    @Body() dto: ResolvePostReportsDto,
+    @Body() dto: HideTargetReportsDto,
     @Req() req: Request & { user: AuthUser },
   ) {
     const id = parseTargetIdParam(boardId, "게시글");
-    return this.adminReports.resolveTargetReports("post", id, "hide", dto.memo, req.user, req.ip);
+    return this.adminReports.hideTargetReports("post", id, dto, req.user, req.ip);
   }
 
   @Post("posts/:boardId/reject")
@@ -81,6 +82,30 @@ export class AdminReportsController {
   ) {
     const id = parseTargetIdParam(boardId, "게시글");
     return this.adminReports.resolveTargetReports("post", id, "reject", dto.memo, req.user, req.ip);
+  }
+
+  @Post("posts/:boardId/unhide")
+  @ApiOperation({ summary: "게시글 숨김 해제 — 마지막 숨김 처리를 반려로 번복" })
+  @Permissions("report:resolve")
+  unhidePost(
+    @Param("boardId") boardId: string,
+    @Body() dto: ResolvePostReportsDto,
+    @Req() req: Request & { user: AuthUser },
+  ) {
+    const id = parseTargetIdParam(boardId, "게시글");
+    return this.adminReports.revertTargetReports("post", id, "unhide", dto.memo, req.user, req.ip);
+  }
+
+  @Post("posts/:boardId/reopen")
+  @ApiOperation({ summary: "게시글 다시 검토 — 마지막 처리 취소, 신고를 미처리로 되돌림" })
+  @Permissions("report:resolve")
+  reopenPost(
+    @Param("boardId") boardId: string,
+    @Body() dto: ResolvePostReportsDto,
+    @Req() req: Request & { user: AuthUser },
+  ) {
+    const id = parseTargetIdParam(boardId, "게시글");
+    return this.adminReports.revertTargetReports("post", id, "reopen", dto.memo, req.user, req.ip);
   }
 
   @Get("comments")
@@ -102,11 +127,11 @@ export class AdminReportsController {
   @Permissions("report:resolve")
   hideComment(
     @Param("commentId") commentId: string,
-    @Body() dto: ResolvePostReportsDto,
+    @Body() dto: HideTargetReportsDto,
     @Req() req: Request & { user: AuthUser },
   ) {
     const id = parseTargetIdParam(commentId, "댓글");
-    return this.adminReports.resolveTargetReports("comment", id, "hide", dto.memo, req.user, req.ip);
+    return this.adminReports.hideTargetReports("comment", id, dto, req.user, req.ip);
   }
 
   @Post("comments/:commentId/reject")
@@ -119,6 +144,30 @@ export class AdminReportsController {
   ) {
     const id = parseTargetIdParam(commentId, "댓글");
     return this.adminReports.resolveTargetReports("comment", id, "reject", dto.memo, req.user, req.ip);
+  }
+
+  @Post("comments/:commentId/unhide")
+  @ApiOperation({ summary: "댓글 숨김 해제 — 마지막 숨김 처리를 반려로 번복" })
+  @Permissions("report:resolve")
+  unhideComment(
+    @Param("commentId") commentId: string,
+    @Body() dto: ResolvePostReportsDto,
+    @Req() req: Request & { user: AuthUser },
+  ) {
+    const id = parseTargetIdParam(commentId, "댓글");
+    return this.adminReports.revertTargetReports("comment", id, "unhide", dto.memo, req.user, req.ip);
+  }
+
+  @Post("comments/:commentId/reopen")
+  @ApiOperation({ summary: "댓글 다시 검토 — 마지막 처리 취소, 신고를 미처리로 되돌림" })
+  @Permissions("report:resolve")
+  reopenComment(
+    @Param("commentId") commentId: string,
+    @Body() dto: ResolvePostReportsDto,
+    @Req() req: Request & { user: AuthUser },
+  ) {
+    const id = parseTargetIdParam(commentId, "댓글");
+    return this.adminReports.revertTargetReports("comment", id, "reopen", dto.memo, req.user, req.ip);
   }
 
   // ── 신고 단건 ──

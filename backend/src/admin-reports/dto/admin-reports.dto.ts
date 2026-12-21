@@ -1,6 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsIn, IsInt, IsOptional, IsPositive, IsString, Matches, MaxLength, MinLength } from "class-validator";
-import { Type } from "class-transformer";
+import {
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from "class-validator";
+import { Transform, Type } from "class-transformer";
+
+/** reports.handler_memo VARCHAR(500) */
+export const MAX_MEMO_LENGTH = 500;
 
 export class ReportListQueryDto {
   @ApiPropertyOptional({ enum: ["RECEIVED", "REVIEWING", "RESOLVED", "REJECTED"] })
@@ -132,11 +145,23 @@ export class ReportedPostDetailQueryDto {
   limit?: number;
 }
 
+/** 대상 단위 처리(숨김·반려·되돌리기) 공통 — 처리 메모 필수 */
 export class ResolvePostReportsDto {
-  @ApiPropertyOptional({ example: "홍보성 게시글 확인 후 숨김" })
+  @ApiProperty({ example: "홍보성 게시글 확인 후 숨김", maxLength: MAX_MEMO_LENGTH })
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString({ message: "처리 메모를 입력해 주세요." })
+  @MinLength(1, { message: "처리 메모를 입력해 주세요." })
+  @MaxLength(MAX_MEMO_LENGTH, { message: `처리 메모는 ${MAX_MEMO_LENGTH}자까지 입력할 수 있습니다.` })
+  memo!: string;
+}
+
+/** 숨김 — 작성자 정지를 함께 할 수 있다 */
+export class HideTargetReportsDto extends ResolvePostReportsDto {
+  @ApiPropertyOptional({
+    example: "2026-12-31T23:59:59.000Z",
+    description: "주면 작성자도 이 일시까지 정지 (회원 관리 정지와 동일, user:suspend 권한 필요). 정지 사유는 처리 메모",
+  })
   @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(500)
-  memo?: string;
+  @IsISO8601({}, { message: "정지 종료일시 형식이 올바르지 않습니다." })
+  suspendUntil?: string;
 }

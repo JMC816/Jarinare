@@ -1,4 +1,5 @@
-import { Body, Controller, Post, Req } from "@nestjs/common";
+import { Body, Controller, Post, Req, UseGuards } from "@nestjs/common";
+import { ThrottlerGuard } from "@nestjs/throttler";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Request } from "express";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
@@ -12,7 +13,8 @@ export class ReportsController {
   constructor(private readonly reports: AdminReportsService) {}
 
   @Post()
-  @ApiOperation({ summary: "신고 접수 (로그인 필수)" })
+  @UseGuards(ThrottlerGuard)
+  @ApiOperation({ summary: "신고 접수 (로그인 필수, 회원당 분당 5회·시간당 30회)" })
   create(@Body() dto: CreateReportDto, @Req() req: Request & { user: AuthUser }) {
     return this.reports.createReport(dto, BigInt(req.user.idx));
   }

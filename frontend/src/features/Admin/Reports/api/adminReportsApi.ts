@@ -111,6 +111,18 @@ export interface ReportedTargetReport {
   handledAt: string | null;
 }
 
+export interface ReportHandling {
+  status: 'RESOLVED' | 'REJECTED';
+  /** 'hide' 면 숨김 처리 */
+  action: string | null;
+  memo: string | null;
+  handlerIdx: string | null;
+  handlerName: string | null;
+  handledAt: string;
+  /** 이 처리로 함께 닫힌 신고 수 */
+  count: number;
+}
+
 export interface ReportedTargetDetail {
   targetId: string;
   kind: ReportTargetKind;
@@ -144,6 +156,8 @@ export interface ReportedTargetDetail {
   status: ReportedTargetStatus;
   reportCount: number;
   pendingCount: number;
+  /** 마지막 처리 — 처리 이력이 없으면 null */
+  lastHandling: ReportHandling | null;
   reasons: ReasonCount[];
   reports: {
     data: ReportedTargetReport[];
@@ -190,13 +204,29 @@ export const getReportedTargetApi = async (
   return data;
 };
 
+/** 백엔드 ResolvePostReportsDto.memo @MaxLength(500) 과 동일 */
+export const MAX_MEMO_LENGTH = 500;
+/** 작성자도 정지하면 메모가 정지 사유가 된다 — users.suspend_reason VARCHAR(255) */
+export const MAX_SUSPEND_MEMO_LENGTH = 255;
+
+export type ReportDecision = 'hide' | 'reject' | 'unhide' | 'reopen';
+
+/**
+ * 대상 단위 처리 — 메모 필수
+ *  - hide: 숨김 (suspendUntil 을 주면 작성자도 정지)
+ *  - reject: 반려
+ *  - unhide: 마지막 숨김을 반려로 번복하고 다시 노출
+ *  - reopen: 마지막 처리를 취소해 미처리로 되돌림
+ */
 export const resolveReportedTargetApi = async (
   kind: ReportTargetKind,
   targetId: string,
-  decision: 'hide' | 'reject',
-  memo?: string,
+  decision: ReportDecision,
+  memo: string,
+  suspendUntil?: string,
 ): Promise<void> => {
   await backendClient.post(`${targetPath(kind)}/${targetId}/${decision}`, {
     memo,
+    ...(decision === 'hide' && suspendUntil ? { suspendUntil } : {}),
   });
 };

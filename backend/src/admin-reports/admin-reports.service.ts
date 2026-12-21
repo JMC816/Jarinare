@@ -6,8 +6,11 @@ import { ErrorCode } from "../common/errors/error-code";
 import { AuditService } from "../audit/audit.service";
 import { isSuspended } from "../auth/helpers/check-suspension";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
+import { AdminUsersService } from "../admin-users/admin-users.service";
+import { RolePermissionsService } from "../role-permissions/role-permissions.service";
 import type {
   CreateReportDto,
+  HideTargetReportsDto,
   ReportedPostDetailQueryDto,
   ReportedPostListQueryDto,
   ReportListQueryDto,
@@ -27,6 +30,9 @@ const TARGET_TYPES: Record<ReportTargetKind, string[]> = {
   comment: ["comment"],
 };
 const PENDING_STATUSES = ["RECEIVED", "REVIEWING"];
+const HANDLED_STATUSES = ["RESOLVED", "REJECTED"];
+/** users.suspend_reason VARCHAR(255) — 작성자 정지 사유로 처리 메모를 쓴다 */
+const MAX_SUSPEND_REASON_LENGTH = 255;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -64,6 +70,8 @@ export class AdminReportsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly adminUsers: AdminUsersService,
+    private readonly rolePermissions: RolePermissionsService,
   ) {}
 
   async createReport(dto: CreateReportDto, reporterIdx: bigint) {
@@ -466,7 +474,7 @@ export class AdminReportsService {
     const limit = query.limit ?? 5;
     const where: Prisma.ReportWhereInput = { targetType: { in: TARGET_TYPES[kind] }, targetId };
 
-    const [target, total, pendingCount, reasonGroups, reports] = await Promise.all([
+    const [target, total, pendingCount, reasonGroups, reports, lastHandling] = await Promise.all([
       this.loadTargetDetail(kind, targetId),
       this.prisma.report.count({ where }),
       this.prisma.report.count({ where: { ...where, status: { in: PENDING_STATUSES } } }),
@@ -477,6 +485,7 @@ export class AdminReportsService {
         skip: (page - 1) * limit,
         take: limit,
       }),
+      this.loadLastHandling(kind, targetId),
     ]);
 
     if (!total) {
@@ -527,6 +536,7 @@ export class AdminReportsService {
       status: pendingCount ? "pending" : target?.isHidden ? "hidden" : "resolved",
       reportCount: total,
       pendingCount,
+      lastHandling,
       reasons: reasonGroups
         .map((g) => ({ code: g.reasonCode, count: g._count._all }))
         .sort((a, b) => b.count - a.count),
@@ -554,7 +564,7 @@ export class AdminReportsService {
     kind: ReportTargetKind,
     targetId: bigint,
     decision: "hide" | "reject",
-    memo: string | undefined,
+    memo: string,
     actor: AuthUser,
     ip: string | undefined,
   ) {
@@ -576,7 +586,7 @@ export class AdminReportsService {
     const updated = await this.prisma.$transaction(async (tx) => {
       const result = await tx.report.updateMany({
         where: { id: { in: pending.map((r) => r.id) }, status: { in: PENDING_STATUSES } },
-        data: { status, action, handlerIdx: BigInt(actor.idx), handlerMemo: memo ?? null, handledAt },
+        data: { status, action, handlerIdx: BigInt(actor.idx), handlerMemo: memo, handledAt },
       });
       if (!result.count) {
         throw new AppException(ErrorCode.CONFLICT, "이미 처리된 신고입니다.", HttpStatus.CONFLICT);
@@ -602,6 +612,187 @@ export class AdminReportsService {
     });
 
     return { targetId: targetId.toString(), kind, status, action, handledCount: updated.count };
+  }
+
+  /**
+   * 숨김 처리 — suspendUntil 이 있으면 작성자도 정지한다.
+   * 정지는 회원 관리의 suspendUser 를 그대로 호출한다 (자기 자신·어드민 계정·종료일시 검사 포함).
+   * 정지가 실패하면 숨김도 하지 않도록 정지를 먼저 한다.
+   */
+  async hideTargetReports(
+    kind: ReportTargetKind,
+    targetId: bigint,
+    dto: HideTargetReportsDto,
+    actor: AuthUser,
+    ip: string | undefined,
+  ) {
+    let suspendedAuthorIdx: string | null = null;
+    if (dto.suspendUntil) {
+      const pendingCount = await this.prisma.report.count({
+        where: { targetType: { in: TARGET_TYPES[kind] }, targetId, status: { in: PENDING_STATUSES } },
+      });
+      if (!pendingCount) {
+        throw new AppException(ErrorCode.CONFLICT, "처리할 신고가 없습니다.", HttpStatus.CONFLICT);
+      }
+      // 회원 정지 API 의 @Permissions("user:suspend") 와 같은 기준
+      const canSuspend = await this.rolePermissions.hasPermission(actor.adminRoleCode ?? actor.role, "user:suspend");
+      if (!canSuspend) {
+        throw new AppException(ErrorCode.FORBIDDEN, "회원 정지 권한이 없습니다.", HttpStatus.FORBIDDEN);
+      }
+      if (dto.memo.length > MAX_SUSPEND_REASON_LENGTH) {
+        throw new AppException(
+          ErrorCode.VALIDATION_ERROR,
+          `작성자도 정지할 때는 처리 메모를 ${MAX_SUSPEND_REASON_LENGTH}자 이내로 입력해 주세요.`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      const authorIdx = await this.findAuthorIdx(kind, targetId);
+      if (authorIdx === null) {
+        throw new AppException(ErrorCode.NOT_FOUND, "작성자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+      }
+      await this.adminUsers.suspendUser(authorIdx, { until: dto.suspendUntil, reason: dto.memo }, actor, ip);
+      suspendedAuthorIdx = authorIdx.toString();
+    }
+
+    const result = await this.resolveTargetReports(kind, targetId, "hide", dto.memo, actor, ip);
+    return { ...result, suspendedAuthorIdx };
+  }
+
+  /**
+   * 마지막 처리 되돌리기
+   *  - unhide: 신고로 숨긴 대상을 다시 노출하고, 그 신고들을 반려로 바꾼다 (판단 번복)
+   *  - reopen: 마지막 처리를 취소해 신고를 미처리로 되돌린다. 숨겼던 대상은 다시 노출한다
+   */
+  async revertTargetReports(
+    kind: ReportTargetKind,
+    targetId: bigint,
+    mode: "unhide" | "reopen",
+    memo: string,
+    actor: AuthUser,
+    ip: string | undefined,
+  ) {
+    const kindWhere: Prisma.ReportWhereInput = { targetType: { in: TARGET_TYPES[kind] }, targetId };
+    const [pendingCount, last, target] = await Promise.all([
+      this.prisma.report.count({ where: { ...kindWhere, status: { in: PENDING_STATUSES } } }),
+      // unhide 는 마지막 "숨김" 처리, reopen 은 마지막 처리(숨김·반려 무관)를 되돌린다
+      this.prisma.report.findFirst({
+        where:
+          mode === "unhide"
+            ? { ...kindWhere, status: "RESOLVED", action: "hide", handledAt: { not: null } }
+            : { ...kindWhere, status: { in: HANDLED_STATUSES }, handledAt: { not: null } },
+        orderBy: { handledAt: "desc" },
+      }),
+      this.loadHiddenState(kind, targetId),
+    ]);
+    if (pendingCount) {
+      throw new AppException(ErrorCode.CONFLICT, "미처리 신고가 있습니다. 먼저 처리해 주세요.", HttpStatus.CONFLICT);
+    }
+    if (mode === "unhide" && !target?.isHidden) {
+      throw new AppException(ErrorCode.CONFLICT, "숨김 상태가 아닙니다.", HttpStatus.CONFLICT);
+    }
+    if (!last) {
+      const message = mode === "unhide" ? "신고 처리로 숨긴 대상이 아닙니다." : "되돌릴 처리 내역이 없습니다.";
+      throw new AppException(ErrorCode.CONFLICT, message, HttpStatus.CONFLICT);
+    }
+    // 숨김 처리를 되돌리는 경우만 대상을 다시 노출한다
+    const wasHidden = last.action === "hide";
+
+    // 한 번의 처리로 함께 닫힌 신고 묶음 — 같은 처리 시각·상태·조치
+    const batchWhere: Prisma.ReportWhereInput = {
+      ...kindWhere,
+      status: last.status,
+      action: last.action,
+      handledAt: last.handledAt,
+    };
+    const handledAt = new Date();
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.report.updateMany({
+        where: batchWhere,
+        data:
+          mode === "unhide"
+            ? { status: "REJECTED", action: null, handlerIdx: BigInt(actor.idx), handlerMemo: memo, handledAt }
+            : { status: "RECEIVED", action: null, handlerIdx: null, handlerMemo: null, handledAt: null },
+      });
+      if (!updated.count) {
+        throw new AppException(ErrorCode.CONFLICT, "이미 변경된 처리입니다. 새로고침해 주세요.", HttpStatus.CONFLICT);
+      }
+      if (wasHidden) {
+        if (kind === "post") {
+          await tx.board.updateMany({ where: { id: targetId }, data: { isHidden: false } });
+        } else {
+          await tx.comment.updateMany({ where: { id: targetId }, data: { isHidden: false } });
+        }
+      }
+      return updated;
+    });
+
+    this.audit.log({
+      actorIdx: actor.idx,
+      action: `report.${mode}_${kind}`,
+      targetType: kind === "post" ? "board" : "comment",
+      targetId: targetId.toString(),
+      before: {
+        status: last.status,
+        action: last.action,
+        memo: last.handlerMemo,
+        handlerIdx: last.handlerIdx?.toString() ?? null,
+        handledAt: last.handledAt,
+        isHidden: wasHidden,
+      },
+      after:
+        mode === "unhide"
+          ? { status: "REJECTED", action: null, memo, isHidden: false }
+          : { status: "RECEIVED", isHidden: false },
+      reason: memo,
+      ip,
+    });
+
+    return { targetId: targetId.toString(), kind, mode, revertedCount: result.count };
+  }
+
+  /** 마지막 처리 정보 — 처리 메모·처리한 관리자·처리 일시 */
+  private async loadLastHandling(kind: ReportTargetKind, targetId: bigint) {
+    const kindWhere: Prisma.ReportWhereInput = { targetType: { in: TARGET_TYPES[kind] }, targetId };
+    const last = await this.prisma.report.findFirst({
+      where: { ...kindWhere, status: { in: HANDLED_STATUSES }, handledAt: { not: null } },
+      orderBy: { handledAt: "desc" },
+    });
+    if (!last) return null;
+    const [count, handler] = await Promise.all([
+      this.prisma.report.count({
+        where: { ...kindWhere, status: last.status, action: last.action, handledAt: last.handledAt },
+      }),
+      last.handlerIdx
+        ? this.prisma.user.findUnique({ where: { idx: last.handlerIdx }, select: { name: true } })
+        : Promise.resolve(null),
+    ]);
+    return {
+      status: last.status,
+      action: last.action,
+      memo: last.handlerMemo,
+      handlerIdx: last.handlerIdx?.toString() ?? null,
+      handlerName: handler?.name ?? null,
+      handledAt: last.handledAt,
+      count,
+    };
+  }
+
+  /** 대상 숨김 여부 — 삭제됐으면 null */
+  private async loadHiddenState(kind: ReportTargetKind, targetId: bigint) {
+    if (kind === "post") {
+      return this.prisma.board.findUnique({ where: { id: targetId }, select: { isHidden: true } });
+    }
+    return this.prisma.comment.findUnique({ where: { id: targetId }, select: { isHidden: true } });
+  }
+
+  private async findAuthorIdx(kind: ReportTargetKind, targetId: bigint): Promise<bigint | null> {
+    if (kind === "post") {
+      const board = await this.prisma.board.findUnique({ where: { id: targetId }, select: { authorIdx: true } });
+      return board?.authorIdx ?? null;
+    }
+    const comment = await this.prisma.comment.findUnique({ where: { id: targetId }, select: { authorIdx: true } });
+    return comment?.authorIdx ?? null;
   }
 
   private async applyHide(targetType: string, targetId: bigint) {

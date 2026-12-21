@@ -9,6 +9,7 @@ import {
   getReportStatsApi,
   listReportedTargetsApi,
   resolveReportedTargetApi,
+  type ReportDecision,
   type ReportedTargetListParams,
   type ReportPeriod,
   type ReportTargetKind,
@@ -55,33 +56,45 @@ export function useReportedTarget(
   });
 }
 
-type ResolveVars = { kind: ReportTargetKind; targetId: string; memo?: string };
+type ResolveVars = {
+  kind: ReportTargetKind;
+  targetId: string;
+  decision: ReportDecision;
+  memo: string;
+  /** hide 일 때만 — 작성자 정지 종료일시 (ISO) */
+  suspendUntil?: string;
+};
 
 export function useResolveReportedTarget() {
   const queryClient = useQueryClient();
-  const onSuccess = () => queryClient.invalidateQueries({ queryKey: KEY });
 
-  const hide = useMutation({
-    mutationFn: ({ kind, targetId, memo }: ResolveVars) =>
-      resolveReportedTargetApi(kind, targetId, 'hide', memo),
-    onSuccess,
-  });
-  const reject = useMutation({
-    mutationFn: ({ kind, targetId, memo }: ResolveVars) =>
-      resolveReportedTargetApi(kind, targetId, 'reject', memo),
-    onSuccess,
+  const mutation = useMutation({
+    mutationFn: ({
+      kind,
+      targetId,
+      decision,
+      memo,
+      suspendUntil,
+    }: ResolveVars) =>
+      resolveReportedTargetApi(kind, targetId, decision, memo, suspendUntil),
+    onSuccess: (_data, { suspendUntil }) => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      // 작성자를 정지했으면 회원 관리 화면 데이터도 새로
+      if (suspendUntil)
+        queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+    },
   });
 
-  const error = hide.error ?? reject.error;
-  const errorMessage = error
-    ? (isAxiosError(error) && error.response?.data?.message) ||
+  const errorMessage = mutation.error
+    ? (isAxiosError(mutation.error) &&
+        mutation.error.response?.data?.message) ||
       '처리 중 오류가 발생했습니다.'
     : undefined;
 
   return {
-    hide,
-    reject,
-    isPending: hide.isPending || reject.isPending,
+    resolve: mutation.mutateAsync,
+    reset: mutation.reset,
+    isPending: mutation.isPending,
     errorMessage,
   };
 }

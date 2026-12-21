@@ -9,5 +9,7 @@ import { AdminUsersService } from "./admin-users.service";
   imports: [PrismaModule, AuditModule, RolePermissionsModule],
   controllers: [AdminUsersController],
   providers: [AdminUsersService],
+  // 신고 처리 화면의 작성자 정지가 suspendUser 를 그대로 쓴다
+  exports: [AdminUsersService],
 })
 export class AdminUsersModule {}

@@ -4,6 +4,7 @@ import AdminLayout from '@/widgets/Admin/Layout/ui/AdminLayout';
 import { useCurrentUser } from '@/features/Auth/hooks/useCurrentUser';
 import { useUserSearchStore } from '@/features/Admin/Users/model/useUserSearchStore';
 import { ReportDetailModal } from '@/widgets/Admin/Reports/ui/ReportDetailModal';
+import { ReportActionPanel } from '@/widgets/Admin/Reports/ui/ReportActionPanel';
 import { toBackendImageUrl } from '@/shared/api/backendClient';
 import {
   useReportedTarget,
@@ -12,6 +13,7 @@ import {
   useResolveReportedTarget,
 } from '@/features/Admin/Reports/hooks/useAdminReports';
 import type {
+  ReportDecision,
   ReportedTargetSort,
   ReportedTargetStatus,
   ReportedTargetStatusFilter,
@@ -253,9 +255,6 @@ const AdminReportsPage = () => {
   // 신고 내역 상세 팝업 — 클릭한 신고 id
   const [openReportId, setOpenReportId] = useState<string | null>(null);
   const [reportsPerPage, setReportsPerPage] = useState(5);
-  const [confirmKind, setConfirmKind] = useState<'hide' | 'reject' | null>(
-    null,
-  );
 
   const { data: stats } = useReportStats(kind, period);
   const {
@@ -290,16 +289,17 @@ const AdminReportsPage = () => {
     reportPage,
     reportsPerPage,
   );
-  const { hide, reject, isPending, errorMessage } = useResolveReportedTarget();
+  const {
+    resolve,
+    reset: resetResolve,
+    isPending,
+    errorMessage,
+  } = useResolveReportedTarget();
 
-  // 다른 대상을 고르면 확인 단계·이전 처리 오류 초기화
-  const resetHide = hide.reset;
-  const resetReject = reject.reset;
+  // 다른 대상을 고르면 이전 처리 오류 초기화 (확인 단계는 ReportActionPanel 이 초기화)
   useEffect(() => {
-    setConfirmKind(null);
-    resetHide();
-    resetReject();
-  }, [selectedTargetId, resetHide, resetReject]);
+    resetResolve();
+  }, [selectedTargetId, resetResolve]);
 
   // ── 신고 내역 팝업 ──
   // 화면에 보이는 대상 기준 — 다른 대상 데이터가 남아 있으면 사용하지 않음
@@ -338,19 +338,26 @@ const AdminReportsPage = () => {
     resetListPage();
   };
 
-  const handleResolve = async (decision: 'hide' | 'reject') => {
+  const handleResolve = async (
+    decision: ReportDecision,
+    memo: string,
+    suspendUntil?: string,
+  ): Promise<boolean> => {
     // 화면에 보이는 대상 기준으로 처리
     if (!detail || detail.kind !== kind || detail.targetId !== selectedTargetId)
-      return;
-    const mutation = decision === 'hide' ? hide : reject;
+      return false;
     try {
-      await mutation.mutateAsync({
+      await resolve({
         kind: detail.kind,
         targetId: detail.targetId,
+        decision,
+        memo,
+        suspendUntil,
       });
-      setConfirmKind(null);
+      return true;
     } catch {
       // 오류 문구는 errorMessage 로 표시
+      return false;
     }
   };
 
@@ -369,12 +376,11 @@ const AdminReportsPage = () => {
   const n = (v: number | undefined | null) =>
     v === undefined || v === null ? '-' : v;
 
+  // 화면에 보이는 대상과 상세 데이터가 일치할 때만 처리 가능
   const canAct =
-    canResolve &&
     !!detail &&
     detail.kind === kind &&
     detail.targetId === selectedTargetId &&
-    detail.pendingCount > 0 &&
     !isPending;
 
   return (
@@ -851,58 +857,16 @@ const AdminReportsPage = () => {
                       </div>
                     )}
 
-                    {/* 처리 버튼 */}
-                    {canResolve &&
-                      (confirmKind ? (
-                        <div className="flex items-center gap-3 rounded-md bg-gray-50 px-4 py-3">
-                          <p className="flex-1 text-base font-semibold text-gray-700">
-                            {confirmKind === 'hide'
-                              ? `${label}을 숨기고 미처리 신고 ${detail.pendingCount}건을 처리 완료할까요?`
-                              : `미처리 신고 ${detail.pendingCount}건을 반려할까요?`}
-                          </p>
-                          <button
-                            onClick={() => setConfirmKind(null)}
-                            disabled={isPending}
-                            className="rounded-md bg-gray-200 px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-300 disabled:opacity-50"
-                          >
-                            취소
-                          </button>
-                          <button
-                            onClick={() => handleResolve(confirmKind)}
-                            disabled={isPending}
-                            className={`rounded-md px-4 py-2 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50 ${
-                              confirmKind === 'hide' ? 'bg-red' : 'bg-gray-700'
-                            }`}
-                          >
-                            {isPending ? '처리 중...' : '확인'}
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex gap-3">
-                          <button
-                            onClick={() => setConfirmKind('hide')}
-                            disabled={!canAct || detail.isDeleted}
-                            className="flex-[3] rounded-md bg-red py-3 text-base font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-                          >
-                            {label} 숨기기
-                          </button>
-                          <button
-                            onClick={() => setConfirmKind('reject')}
-                            disabled={!canAct}
-                            className="flex-[2] rounded-md bg-gray-100 py-3 text-base font-bold text-gray-500 transition-colors hover:bg-gray-200 disabled:opacity-40"
-                          >
-                            반려 (문제 없음)
-                          </button>
-                        </div>
-                      ))}
-                    {detail.pendingCount === 0 && (
-                      <p className="mt-2 text-sm text-gray-400">
-                        처리할 신고가 없습니다.
-                      </p>
-                    )}
-                    {errorMessage && (
-                      <p className="mt-2 text-sm text-red">{errorMessage}</p>
-                    )}
+                    <ReportActionPanel
+                      detail={detail}
+                      label={label}
+                      canResolve={canResolve}
+                      canSuspend={hasPermission('user:suspend')}
+                      ready={canAct}
+                      isPending={isPending}
+                      errorMessage={errorMessage}
+                      onSubmit={handleResolve}
+                    />
                   </div>
 
                   {/* 신고내역 카드 (분리) */}

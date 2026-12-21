@@ -636,6 +636,7 @@ const AdminReportsPage = () => {
                     options={[
                       { value: 'report', label: '신고 많은 순' },
                       { value: 'latest', label: '최신 신고 순' },
+                      { value: 'waiting', label: '오래 기다린 순' },
                     ]}
                     className="rounded-md border border-gray-200 bg-gray-50 px-3 py-1.5 text-base font-semibold text-gray-700"
                   />

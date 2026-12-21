@@ -5,6 +5,7 @@ import {
   isSuspended,
   suspendedUserWhere,
   suspensionMessage,
+  ADMIN_DEACTIVATED_REASON,
 } from "./check-suspension";
 import { ErrorCode } from "../../common/errors/error-code";
 import type { PrismaService } from "../../prisma/prisma.service";
@@ -91,6 +92,17 @@ describe("정지 안내 문구", () => {
     // 2026-12-31T14:59:00Z = 2026-12-31 23:59 KST
     const msg = suspensionMessage({ suspendedUntil: new Date("2026-12-31T14:59:00Z"), suspendReason: "욕설 댓글" });
     expect(msg).toBe("정지된 계정입니다.\n정지 사유: 욕설 댓글\n정지 종료: 2026.12.31 23:59\n고객센터에 문의해 주세요.");
+  });
+
+  it("비활성화된 관리자는 내부 사유·2099년 종료일 대신 비활성화 안내", () => {
+    const msg = suspensionMessage({ suspendedUntil: new Date("2099-12-31"), suspendReason: ADMIN_DEACTIVATED_REASON });
+    expect(msg).toBe("비활성화된 관리자 계정입니다.\n최고 관리자에게 문의해 주세요.");
+    expect(msg).not.toMatch(/admin_deactivated|2099/);
+  });
+
+  it("2099년 이후 종료는 무기한으로 안내", () => {
+    const msg = suspensionMessage({ suspendedUntil: new Date("2099-12-31"), suspendReason: "중대 위반" });
+    expect(msg).toBe("정지된 계정입니다.\n정지 사유: 중대 위반\n정지 종료: 무기한\n고객센터에 문의해 주세요.");
   });
 
   it("사유가 없으면 사유 줄을 생략한다", () => {

@@ -6,7 +6,7 @@ import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { AuditService } from "../audit/audit.service";
 import { RolePermissionsService } from "../role-permissions/role-permissions.service";
-import { activeUserWhere, isSuspended } from "../auth/helpers/check-suspension";
+import { activeUserWhere, isSuspended, ADMIN_DEACTIVATED_REASON } from "../auth/helpers/check-suspension";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import type {
   AssignAdminDto,
@@ -179,7 +179,7 @@ export class AdminRolesService {
         data: {
           status: "suspended",
           suspendedUntil: new Date("2099-12-31"),
-          suspendReason: "admin_deactivated",
+          suspendReason: ADMIN_DEACTIVATED_REASON,
           refreshToken: null,
         },
       });

@@ -71,6 +71,8 @@ describe("AdminReportsService.createReport (재신고)", () => {
     const ctx = make();
     ctx.prisma.report.findFirst = jest.fn().mockResolvedValue(existing);
     ctx.prisma.report.create = jest.fn().mockResolvedValue({ id: 1n, reporterIdx: 3n, targetId: 7n, status: "RECEIVED" });
+    // 신고 대상 댓글 7 — 작성자 9 (신고자 3 아님)
+    ctx.prisma.comment.findUnique.mockResolvedValue({ authorIdx: 9n });
     return ctx;
   }
 
@@ -99,6 +101,56 @@ describe("AdminReportsService.createReport (재신고)", () => {
   });
 });
 
+describe("AdminReportsService.createReport — 대상 확인", () => {
+  function setup() {
+    const ctx = make();
+    ctx.prisma.report.create = jest.fn().mockResolvedValue({ id: 1n, reporterIdx: 3n, targetId: 7n, status: "RECEIVED" });
+    return ctx;
+  }
+  const create = (service: AdminReportsService, targetType: string) =>
+    service.createReport({ targetType, targetId: 7, reasonCode: "spam" }, 3n);
+
+  it.each(["board", "review", "comment", "user"])("없는 %s 번호면 404, 저장하지 않음", async (type) => {
+    const { service, prisma } = setup();
+    await expect(create(service, type)).rejects.toMatchObject({ status: 404, code: "REPORT_TARGET_NOT_FOUND" });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  it("board 로 후기를, review 로 일반 게시글을 신고하면 404", async () => {
+    const { service, prisma } = setup();
+    prisma.board.findUnique.mockResolvedValue({ type: "review", authorIdx: 9n });
+    await expect(create(service, "board")).rejects.toMatchObject({ status: 404 });
+    prisma.board.findUnique.mockResolvedValue({ type: "free", authorIdx: 9n });
+    await expect(create(service, "review")).rejects.toMatchObject({ status: 404 });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  it("탈퇴한 회원은 신고할 수 없음 (404)", async () => {
+    const { service, prisma } = setup();
+    prisma.user.findUnique.mockResolvedValue({ idx: 7n, status: "withdrawn" });
+    await expect(create(service, "user")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it.each([
+    ["board", (p: any) => p.board.findUnique.mockResolvedValue({ type: "free", authorIdx: 3n })],
+    ["review", (p: any) => p.board.findUnique.mockResolvedValue({ type: "review", authorIdx: 3n })],
+    ["comment", (p: any) => p.comment.findUnique.mockResolvedValue({ authorIdx: 3n })],
+    ["user", (p: any) => p.user.findUnique.mockResolvedValue({ idx: 3n, status: "active" })],
+  ])("본인 %s 신고는 400 REPORT_SELF_NOT_ALLOWED", async (type, arrange) => {
+    const { service, prisma } = setup();
+    arrange(prisma);
+    await expect(create(service, type)).rejects.toMatchObject({ status: 400, code: "REPORT_SELF_NOT_ALLOWED" });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  it("남의 게시글이면 저장", async () => {
+    const { service, prisma } = setup();
+    prisma.board.findUnique.mockResolvedValue({ type: "free", authorIdx: 9n });
+    await create(service, "board");
+    expect(prisma.report.create).toHaveBeenCalled();
+  });
+});
+
 describe("AdminReportsService.listReportedTargets (post)", () => {
   const groups = [
     { targetId: 10n, _count: { _all: 2 }, _max: { createdAt: new Date("2026-12-15T05:00:00Z") } },
@@ -106,12 +158,18 @@ describe("AdminReportsService.listReportedTargets (post)", () => {
     { targetId: 30n, _count: { _all: 1 }, _max: { createdAt: new Date("2026-12-15T09:00:00Z") } },
   ];
 
-  function setup(pendingIds: bigint[]) {
+  /** pendingIds: 미처리 대상, oldest: 대상별 가장 오래된 미처리 신고 시각 */
+  function setup(pendingIds: bigint[], oldest: Record<string, string> = {}) {
     const ctx = make();
     ctx.prisma.report.groupBy.mockImplementation((args: any) => {
       if (args.by.length === 2) return Promise.resolve([]); // 사유별 집계
       if (args._count) return Promise.resolve(groups);
-      return Promise.resolve(pendingIds.map((targetId) => ({ targetId })));
+      return Promise.resolve(
+        pendingIds.map((targetId) => ({
+          targetId,
+          _min: { createdAt: oldest[targetId.toString()] ? new Date(oldest[targetId.toString()]) : null },
+        })),
+      );
     });
     ctx.prisma.board.findMany.mockImplementation((args: any) =>
       Promise.resolve(
@@ -134,6 +192,17 @@ describe("AdminReportsService.listReportedTargets (post)", () => {
     const res = await service.listReportedTargets("post", { status: "resolved" });
     expect(res.data).toHaveLength(1);
     expect(res.data[0]).toMatchObject({ targetId: "30", status: "hidden" });
+  });
+
+  it("오래 기다린 순: 가장 오래된 미처리 신고가 먼저, 미처리 없는 대상은 뒤", async () => {
+    const { service, prisma } = setup([10n, 20n], {
+      "10": "2026-12-10T00:00:00Z", // 6일 전부터 대기
+      "20": "2026-12-14T00:00:00Z",
+    });
+    const res = await service.listReportedTargets("post", { status: "all", sort: "waiting" });
+    expect(res.data.map((p) => p.targetId)).toEqual(["10", "20", "30"]);
+    const pendingCall = prisma.report.groupBy.mock.calls.find((c: any) => c[0]._min);
+    expect(pendingCall[0].where.status).toEqual({ in: ["RECEIVED", "REVIEWING"] });
   });
 
   it("최신 신고 순 정렬", async () => {

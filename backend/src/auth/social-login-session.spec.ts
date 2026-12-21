@@ -91,6 +91,18 @@ describe.each(["kakao", "google", "github"] as const)("소셜 로그인 세션 �
     );
   });
 
+  it("정지 중인 회원은 토큰·쿠키 없이 403 ACCOUNT_SUSPENDED — 사유·종료일시 안내", async () => {
+    const { controllers, user } = setup();
+    Object.assign(user, { suspendedUntil: new Date("2099-01-01T00:00:00Z"), suspendReason: "욕설" });
+    const res = { cookie: jest.fn() };
+    const login = controllers[provider].login(dto, res as never);
+
+    await expect(login).rejects.toMatchObject({ code: "ACCOUNT_SUSPENDED", status: 403 });
+    await expect(login).rejects.toThrow(/정지 사유: 욕설/);
+    expect(res.cookie).not.toHaveBeenCalled();
+    expect(user.refreshToken).toBeNull();
+  });
+
   it("강제 로그아웃하면 기존 액세스 토큰이 즉시 401", async () => {
     const { controllers, admin, guard } = setup();
     const { accessToken } = await controllers[provider].login(dto, { cookie: jest.fn() } as never);

@@ -3,6 +3,7 @@
 import { GITHUB_AUTH_URL, REDIRECT_URI } from '@/shared/Social/GithubConfig';
 import { backendClient, ACCESS_TOKEN_KEY } from '@/shared/api/backendClient';
 import { useEffect, useRef } from 'react';
+import { isSuspendedError } from '@/shared/api/suspension';
 
 export const useGithubLogin = () => {
   const onClick = () => {
@@ -28,6 +29,8 @@ export const useGithubRedirect = () => {
         localStorage.setItem(ACCESS_TOKEN_KEY, data.accessToken);
         window.location.href = '/';
       } catch (e) {
+        // 정지 계정은 backendClient 가 안내 문구와 함께 로그인 화면으로 보냄 — 덮어쓰지 않음
+        if (isSuspendedError(e)) return;
         console.error('[GithubLogin] 오류:', e);
         window.location.href = '/auth/login';
       }

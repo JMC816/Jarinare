@@ -15,7 +15,6 @@ import type {
   ReportedPostListQueryDto,
   ReportListQueryDto,
   ReportStatsQueryDto,
-  ResolveReportDto,
 } from "./dto/admin-reports.dto";
 
 const PAGE_SIZE = 20;
@@ -75,12 +74,15 @@ export class AdminReportsService {
   ) {}
 
   async createReport(dto: CreateReportDto, reporterIdx: bigint) {
+    const targetId = BigInt(dto.targetId);
+    await this.assertReportable(dto.targetType, targetId, reporterIdx);
+
     // 반려(REJECTED)된 신고만 있으면 재신고 허용 — 대기 중이거나 처리(숨김)된 신고가 있으면 차단
     const existing = await this.prisma.report.findFirst({
       where: {
         reporterIdx,
         targetType: dto.targetType,
-        targetId: BigInt(dto.targetId),
+        targetId,
         status: { not: "REJECTED" },
       },
       select: { status: true },
@@ -96,13 +98,43 @@ export class AdminReportsService {
       data: {
         reporterIdx,
         targetType: dto.targetType,
-        targetId: BigInt(dto.targetId),
+        targetId,
         reasonCode: dto.reasonCode,
         detail: dto.detail ?? null,
       },
     });
 
     return serializeReport(report as unknown as Record<string, unknown>);
+  }
+
+  /**
+   * 신고 대상 확인 — 없는 대상이면 404, 본인 글·댓글·본인 계정이면 400.
+   * board 는 후기가 아닌 게시글, review 는 후기(Board.type = review) 만 해당.
+   */
+  private async assertReportable(targetType: string, targetId: bigint, reporterIdx: bigint): Promise<void> {
+    let ownerIdx: bigint | null = null;
+    if (targetType === "board" || targetType === "review") {
+      const board = await this.prisma.board.findUnique({
+        where: { id: targetId },
+        select: { type: true, authorIdx: true },
+      });
+      const isReview = board?.type.toLowerCase() === "review";
+      if (board && isReview === (targetType === "review")) ownerIdx = board.authorIdx;
+    } else if (targetType === "comment") {
+      const comment = await this.prisma.comment.findUnique({ where: { id: targetId }, select: { authorIdx: true } });
+      ownerIdx = comment?.authorIdx ?? null;
+    } else if (targetType === "user") {
+      const user = await this.prisma.user.findUnique({ where: { idx: targetId }, select: { idx: true, status: true } });
+      if (user && user.status !== "withdrawn") ownerIdx = user.idx;
+    }
+
+    if (ownerIdx === null) {
+      throw new AppException(ErrorCode.REPORT_TARGET_NOT_FOUND, "신고할 대상을 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
+    }
+    if (ownerIdx === reporterIdx) {
+      const message = targetType === "user" ? "자기 자신은 신고할 수 없습니다." : "본인이 쓴 글은 신고할 수 없습니다.";
+      throw new AppException(ErrorCode.REPORT_SELF_NOT_ALLOWED, message, HttpStatus.BAD_REQUEST);
+    }
   }
 
   async listReports(query: ReportListQueryDto) {
@@ -137,48 +169,6 @@ export class AdminReportsService {
     const report = await this.prisma.report.findUnique({ where: { id } });
     if (!report) throw new AppException(ErrorCode.NOT_FOUND, "신고를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
     return serializeReport(report as unknown as Record<string, unknown>);
-  }
-
-  async resolveReport(id: bigint, dto: ResolveReportDto, actor: AuthUser, ip: string | undefined) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
-    if (!report) throw new AppException(ErrorCode.NOT_FOUND, "신고를 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
-    if (report.status === "RESOLVED" || report.status === "REJECTED") {
-      throw new AppException(ErrorCode.CONFLICT, "이미 처리된 신고입니다.", HttpStatus.CONFLICT);
-    }
-
-    const before = { status: report.status, action: report.action };
-
-    const updated = await this.prisma.report.update({
-      where: { id },
-      data: {
-        status: dto.status,
-        action: dto.action ?? null,
-        handlerIdx: BigInt(actor.idx),
-        handlerMemo: dto.memo ?? null,
-        handledAt: new Date(),
-      },
-    });
-
-    // action이 hide면 대상 콘텐츠 숨김 처리
-    if (dto.action === "hide") {
-      await this.applyHide(report.targetType, report.targetId);
-    }
-
-    this.audit.log({
-      actorIdx: actor.idx,
-      action: "report.resolve",
-      targetType: "report",
-      targetId: id.toString(),
-      before,
-      after: { status: dto.status, action: dto.action, memo: dto.memo },
-      ip,
-    });
-
-    return serializeReport(updated as unknown as Record<string, unknown>);
-  }
-
-  async rejectReport(id: bigint, memo: string | undefined, actor: AuthUser, ip: string | undefined) {
-    return this.resolveReport(id, { status: "REJECTED", memo }, actor, ip);
   }
 
   // ── 대상(게시글·댓글) 단위 신고 관리 ──────────────────────────────────────
@@ -328,13 +318,21 @@ export class AdminReportsService {
         _count: { _all: true },
         _max: { createdAt: true },
       }),
-      this.prisma.report.groupBy({ by: ["targetId"], where: { ...base, status: { in: PENDING_STATUSES } } }),
+      this.prisma.report.groupBy({
+        by: ["targetId"],
+        where: { ...base, status: { in: PENDING_STATUSES } },
+        _min: { createdAt: true },
+      }),
       query.reasonCode
         ? this.prisma.report.groupBy({ by: ["targetId"], where: { ...base, reasonCode: query.reasonCode } })
         : Promise.resolve(null),
     ]);
 
     const pendingIds = new Set(pendingGroups.map((g) => g.targetId.toString()));
+    // 대상별 가장 오래된 미처리 신고 시각 — 오래 기다린 순 정렬 기준
+    const oldestPending = new Map(
+      pendingGroups.map((g) => [g.targetId.toString(), g._min?.createdAt?.getTime() ?? 0]),
+    );
     const reasonIds = reasonMatched ? new Set(reasonMatched.map((g) => g.targetId.toString())) : null;
 
     const filtered = groups
@@ -348,6 +346,15 @@ export class AdminReportsService {
       .sort((a, b) => {
         const latestDiff = (b._max.createdAt?.getTime() ?? 0) - (a._max.createdAt?.getTime() ?? 0);
         if (sort === "latest") return latestDiff;
+        if (sort === "waiting") {
+          // 미처리 대상이 먼저, 그 안에서는 오래 기다린 순. 미처리 없는 대상은 최신 신고 순
+          const aWait = oldestPending.get(a.targetId.toString());
+          const bWait = oldestPending.get(b.targetId.toString());
+          if (aWait !== undefined && bWait !== undefined) return aWait - bWait || latestDiff;
+          if (aWait !== undefined) return -1;
+          if (bWait !== undefined) return 1;
+          return latestDiff;
+        }
         return b._count._all - a._count._all || latestDiff;
       });
 
@@ -793,13 +800,5 @@ export class AdminReportsService {
     }
     const comment = await this.prisma.comment.findUnique({ where: { id: targetId }, select: { authorIdx: true } });
     return comment?.authorIdx ?? null;
-  }
-
-  private async applyHide(targetType: string, targetId: bigint) {
-    if (POST_TARGET_TYPES.includes(targetType)) {
-      await this.prisma.board.update({ where: { id: targetId }, data: { isHidden: true } }).catch(() => null);
-    } else if (targetType === "comment") {
-      await this.prisma.comment.update({ where: { id: targetId }, data: { isHidden: true } }).catch(() => null);
-    }
   }
 }

@@ -8,13 +8,11 @@ import { ErrorCode } from "../common/errors/error-code";
 import { AdminReportsService } from "./admin-reports.service";
 import {
   HideTargetReportsDto,
-  RejectReportDto,
   ReportedPostDetailQueryDto,
   ReportedPostListQueryDto,
   ReportListQueryDto,
   ReportStatsQueryDto,
   ResolvePostReportsDto,
-  ResolveReportDto,
 } from "./dto/admin-reports.dto";
 
 function parseTargetIdParam(value: string, label: string): bigint {
@@ -176,28 +174,6 @@ export class AdminReportsController {
   @ApiOperation({ summary: "신고 상세" })
   @Permissions("report:read")
   getReport(@Param("id") id: string) {
-    return this.adminReports.getReport(BigInt(id));
-  }
-
-  @Post(":id/resolve")
-  @ApiOperation({ summary: "신고 처리 완료 (action, memo)" })
-  @Permissions("report:resolve")
-  resolveReport(
-    @Param("id") id: string,
-    @Body() dto: ResolveReportDto,
-    @Req() req: Request & { user: AuthUser },
-  ) {
-    return this.adminReports.resolveReport(BigInt(id), dto, req.user, req.ip);
-  }
-
-  @Post(":id/reject")
-  @ApiOperation({ summary: "신고 거절" })
-  @Permissions("report:resolve")
-  rejectReport(
-    @Param("id") id: string,
-    @Body() dto: RejectReportDto,
-    @Req() req: Request & { user: AuthUser },
-  ) {
-    return this.adminReports.rejectReport(BigInt(id), dto.memo, req.user, req.ip);
+    return this.adminReports.getReport(parseTargetIdParam(id, "신고"));
   }
 }

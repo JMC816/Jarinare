@@ -44,7 +44,8 @@ export type ReportTargetKind = 'post' | 'comment';
 export type ReportPeriod = 'today' | 'week' | 'month';
 export type ReportedTargetStatus = 'pending' | 'hidden' | 'resolved';
 export type ReportedTargetStatusFilter = 'pending' | 'resolved' | 'all';
-export type ReportedTargetSort = 'report' | 'latest';
+/** report: 신고 많은 순, latest: 최신 신고 순, waiting: 오래 기다린 순 */
+export type ReportedTargetSort = 'report' | 'latest' | 'waiting';
 
 export interface ReasonCount {
   code: ReportReasonCode;

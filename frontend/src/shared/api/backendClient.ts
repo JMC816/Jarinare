@@ -1,6 +1,11 @@
 // @role: shared/api
 // @rule: localStorage의 JWT 액세스 토큰을 Authorization 헤더에 자동 첨부, 401 시 쿠키 기반 자동 갱신
 import axios from 'axios';
+import {
+  isSuspendedError,
+  saveSuspendedMessage,
+  suspendedMessageOf,
+} from './suspension';
 
 export const ACCESS_TOKEN_KEY = 'access_token';
 
@@ -37,11 +42,10 @@ backendClient.interceptors.response.use(
   async (error) => {
     const original = error.config;
 
-    if (
-      error.response?.status === 403 &&
-      error.response?.data?.code === 'ACCOUNT_SUSPENDED'
-    ) {
+    if (isSuspendedError(error)) {
       localStorage.removeItem(ACCESS_TOKEN_KEY);
+      // 사용 중 정지 — 서버 문구(사유·종료일시)를 로그인 화면에 그대로 보여줌
+      saveSuspendedMessage(suspendedMessageOf(error));
       const isAdmin = window.location.pathname.startsWith('/admin');
       window.location.href = isAdmin ? '/admin/login?suspended=1' : '/auth/login?suspended=1';
       return Promise.reject(error);
@@ -88,6 +92,7 @@ backendClient.interceptors.response.use(
       const suspended =
         axios.isAxiosError(refreshError) &&
         refreshError.response?.data?.code === 'ACCOUNT_SUSPENDED';
+      if (suspended) saveSuspendedMessage(suspendedMessageOf(refreshError));
       // 이미 로그인 페이지면 재리다이렉트 금지 (무한 루프 방지)
       if (window.location.pathname !== loginPath) {
         window.location.href = suspended ? `${loginPath}?suspended=1` : loginPath;

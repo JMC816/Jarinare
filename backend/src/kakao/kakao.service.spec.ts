@@ -18,7 +18,7 @@ const verify = jwtVerify as unknown as jest.Mock;
 
 describe("KakaoService", () => {
   let config: Record<string, unknown>;
-  let authService: { generateTokenPair: jest.Mock };
+  let authService: { issueLoginTokens: jest.Mock };
   let users: { ensureUser: jest.Mock };
   let service: KakaoService;
 
@@ -32,7 +32,7 @@ describe("KakaoService", () => {
       trainApiTimeoutMs: 5000,
     };
     authService = {
-      generateTokenPair: jest.fn().mockResolvedValue({
+      issueLoginTokens: jest.fn().mockResolvedValue({
         accessToken: "jwt-access-token",
         refreshToken: "refresh-token",
       }),
@@ -122,7 +122,7 @@ describe("KakaoService", () => {
       "user",
       "kakao",
     );
-    expect(authService.generateTokenPair).toHaveBeenCalledWith(
+    expect(authService.issueLoginTokens).toHaveBeenCalledWith(
       expect.objectContaining({ email: "k@example.com", role: "user" }),
     );
   });

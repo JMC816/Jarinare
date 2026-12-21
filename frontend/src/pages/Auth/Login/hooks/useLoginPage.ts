@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import useModalStore from '@/widgets/model/AuthStore';
 import { LoginMessageStore } from '@/features/Auth/Login/model/useLoginStore';
+import { takeSuspendedMessage } from '@/shared/api/suspension';
 
 export const useLoginPage = (formOpen: boolean) => {
   const { isShow, resetModal } = useModalStore();
@@ -13,7 +14,7 @@ export const useLoginPage = (formOpen: boolean) => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('suspended') === '1') {
-      setMessage('정지된 계정입니다. 고객센터에 문의해 주세요.');
+      setMessage(takeSuspendedMessage());
     }
   }, []);
 

@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios';
 import { LoadingStore, LoginMessageStore } from '../model/useLoginStore';
 import { FieldValues } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
+import { isSuspendedError, suspendedMessageOf } from '@/shared/api/suspension';
 
 export const useLoginState = () => {
   const { isLoading, setIsLoading } = LoadingStore();
@@ -21,13 +22,8 @@ export const useLoginState = () => {
     } catch (e: unknown) {
       if (isAxiosError(e)) {
         const status = e.response?.status;
-        const code = e.response?.data?.code;
         // 정지 안내 — 서버가 사유·종료일시를 담아 보낸 문구를 그대로 표시
-        if (status === 403 && code === 'ACCOUNT_SUSPENDED')
-          setMessage(
-            e.response?.data?.message ||
-              '정지된 계정입니다. 고객센터에 문의해 주세요.',
-          );
+        if (isSuspendedError(e)) setMessage(suspendedMessageOf(e));
         else if (status === 401)
           setMessage('이메일 또는 비밀번호가 올바르지 않습니다.');
         else {

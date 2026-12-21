@@ -76,7 +76,7 @@ const PasswordModal = () => {
               {String(errors.password.message)}
             </span>
           )}
-          {message && <span className="text-xs text-red">{message}</span>}
+          {message && <span className="whitespace-pre-line text-xs text-red">{message}</span>}
           {isCapsLockOn && (
             <span className="text-xs text-orange-500">
               ⚠️ Caps Lock이 켜져 있습니다.

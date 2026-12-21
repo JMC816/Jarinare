@@ -96,7 +96,7 @@ const LoginPage = () => {
               </div>
               <div className="flex flex-col gap-3">
                 {message && (
-                  <p className="text-xs font-bold text-red">{message}</p>
+                  <p className="whitespace-pre-line text-xs font-bold text-red">{message}</p>
                 )}
                 <LoginList />
                 <div className="before:content-[' '] after:content-[' '] flex w-full items-center gap-3 text-xs text-mediumGray before:h-[1px] before:flex-grow before:bg-gray-200 after:h-[1px] after:flex-grow after:bg-gray-200">

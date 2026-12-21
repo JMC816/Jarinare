@@ -87,6 +87,11 @@ describe("신고 API (HTTP)", () => {
     );
   });
 
+  it.each(["resolve", "reject"])("예전 단건 처리 API(/admin/reports/:id/%s)는 없음 → 404", async (action) => {
+    const res = await request(app.getHttpServer()).post(`/admin/reports/1/${action}`).send({ memo: "x" });
+    expect(res.status).toBe(404);
+  });
+
   it("반려에는 정지 종료일시를 받지 않는다", async () => {
     const res = await request(app.getHttpServer())
       .post("/admin/reports/posts/10/reject")

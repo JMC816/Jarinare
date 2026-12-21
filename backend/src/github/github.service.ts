@@ -46,7 +46,7 @@ export class GithubService {
 
     const user = await this.users.ensureUser(email, name ?? undefined, "user", "github");
 
-    return this.authService.generateTokenPair(user);
+    return this.authService.issueLoginTokens(user);
   }
 
   private async exchangeToken(dto: GithubLoginDto): Promise<string> {

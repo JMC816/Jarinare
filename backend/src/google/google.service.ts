@@ -47,7 +47,7 @@ export class GoogleService {
 
     const user = await this.users.ensureUser(email, name, "user", "google");
 
-    return this.authService.generateTokenPair(user);
+    return this.authService.issueLoginTokens(user);
   }
 
   private async exchangeToken(dto: GoogleLoginDto): Promise<string> {

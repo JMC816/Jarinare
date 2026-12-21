@@ -55,31 +55,6 @@ export class CreateReportDto {
   detail?: string;
 }
 
-export class ResolveReportDto {
-  @ApiProperty({ enum: ["RESOLVED", "REJECTED"] })
-  @IsIn(["RESOLVED", "REJECTED"])
-  status!: string;
-
-  @ApiPropertyOptional({ enum: ["hide", "warn", "suspend"] })
-  @IsOptional()
-  @IsIn(["hide", "warn", "suspend"])
-  action?: string;
-
-  @ApiPropertyOptional({ example: "욕설 포함 게시글 확인 후 숨김 처리" })
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  memo?: string;
-}
-
-export class RejectReportDto {
-  @ApiPropertyOptional({ example: "신고 사유 불충분" })
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  memo?: string;
-}
-
 // ── 게시글 단위 신고 관리 ─────────────────────────────────────────────────────
 
 export class ReportStatsQueryDto {
@@ -111,10 +86,14 @@ export class ReportedPostListQueryDto {
   @MaxLength(100)
   q?: string;
 
-  @ApiPropertyOptional({ enum: ["report", "latest"], default: "report" })
+  @ApiPropertyOptional({
+    enum: ["report", "latest", "waiting"],
+    default: "report",
+    description: "report: 신고 많은 순, latest: 최신 신고 순, waiting: 오래 기다린 순(가장 오래된 미처리 신고 기준)",
+  })
   @IsOptional()
-  @IsIn(["report", "latest"])
-  sort?: "report" | "latest";
+  @IsIn(["report", "latest", "waiting"])
+  sort?: "report" | "latest" | "waiting";
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()

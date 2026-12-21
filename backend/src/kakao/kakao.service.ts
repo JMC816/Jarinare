@@ -128,7 +128,7 @@ export class KakaoService {
 
     const user = await this.users.ensureUser(email, name, "user", "kakao");
 
-    return this.authService.generateTokenPair(user);
+    return this.authService.issueLoginTokens(user);
   }
 
   async verifyIdToken(idToken: string, nonce?: string): Promise<JWTPayload> {

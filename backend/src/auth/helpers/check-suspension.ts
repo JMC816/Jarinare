@@ -12,6 +12,12 @@ export interface SuspensionState {
   suspendReason?: string | null;
 }
 
+/** 관리자 비활성화(admin-roles)가 정지 값으로 저장하는 사유 — 사용자에게 그대로 보여주지 않는다 */
+export const ADMIN_DEACTIVATED_REASON = "admin_deactivated";
+
+/** 이 시각 이후로 끝나는 정지는 "무기한" 으로 안내 (비활성화는 2099-12-31 로 저장) */
+const INDEFINITE_FROM = new Date("2099-01-01T00:00:00Z");
+
 /** KST 기준 "2026.12.31 23:59" */
 function formatKst(date: Date): string {
   const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
@@ -21,9 +27,15 @@ function formatKst(date: Date): string {
 
 /** 정지 안내 문구 — 줄마다 사유·종료일시를 붙인다 */
 export function suspensionMessage(user: SuspensionState): string {
+  if (user.suspendReason === ADMIN_DEACTIVATED_REASON) {
+    return ["비활성화된 관리자 계정입니다.", "최고 관리자에게 문의해 주세요."].join("\n");
+  }
   const lines = ["정지된 계정입니다."];
   if (user.suspendReason) lines.push(`정지 사유: ${user.suspendReason}`);
-  if (user.suspendedUntil) lines.push(`정지 종료: ${formatKst(user.suspendedUntil)}`);
+  if (user.suspendedUntil) {
+    const until = user.suspendedUntil >= INDEFINITE_FROM ? "무기한" : formatKst(user.suspendedUntil);
+    lines.push(`정지 종료: ${until}`);
+  }
   lines.push("고객센터에 문의해 주세요.");
   return lines.join("\n");
 }

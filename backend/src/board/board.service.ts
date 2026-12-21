@@ -439,6 +439,8 @@ export class BoardService {
 
   async getTopPosts(limit: number): Promise<{ id: number; title: string; author: string; score: number; type: string }[]> {
     const boards = await this.prisma.board.findMany({
+      // 숨긴 글(신고 처리·게시판 관리)은 인기 게시글에서 제외 — 목록·상세와 같은 기준
+      where: { isHidden: { not: true } },
       include: {
         author: { select: { name: true } },
         _count: { select: { bookmarks: true } },

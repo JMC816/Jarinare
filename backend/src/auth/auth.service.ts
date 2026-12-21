@@ -38,6 +38,14 @@ export class AuthService {
     });
   }
 
+  /** 로그인 토큰 발급 — 정지 중이면 403 ACCOUNT_SUSPENDED (소셜 로그인용, 일반 로그인과 같은 검사) */
+  async issueLoginTokens(
+    user: Pick<User, "idx" | "email" | "role" | "adminRoleId" | "suspendedUntil" | "suspendReason">,
+  ): Promise<TokenPair> {
+    await checkSuspension(user, this.prisma);
+    return this.generateTokenPair(user);
+  }
+
   async generateTokenPair(
     user: Pick<User, "idx" | "email" | "role" | "adminRoleId">,
   ): Promise<TokenPair> {

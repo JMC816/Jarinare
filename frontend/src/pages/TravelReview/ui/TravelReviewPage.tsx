@@ -14,6 +14,7 @@ import { useSearchByContent } from '@/features/TravelReview/hooks/useSearchByCon
 import type { TravelReview } from '@/entities/TravelReview/types/travelReviewType';
 import StarRating from '@/shared/ui/StarRating';
 import StarPicker from '@/shared/ui/StarPicker';
+import ReportModal from '@/widgets/Board/ui/ReportModal';
 
 const GAP = 12; // gap-3 = 12px
 
@@ -27,8 +28,9 @@ const TravelReviewPage = () => {
   const { state } = useLocation();
   const city: string = state?.city ?? '';
 
-  const { user: currentUser } = useCurrentUser();
+  const { user: currentUser, isLoggedIn } = useCurrentUser();
   const { reviews, isLoaded, averageRating } = useGetTravelReviews(city);
+  const [reportTargetId, setReportTargetId] = useState<number | null>(null);
   const { deleteReview } = useDeleteTravelReview(city);
   const { updateReview } = useUpdateTravelReview(city);
 
@@ -229,6 +231,15 @@ const TravelReviewPage = () => {
                           </button>
                         </>
                       )}
+                      {/* 남의 후기 신고 — PC 화면과 같은 조건 */}
+                      {currentUser?.name !== review.author && isLoggedIn && (
+                        <button
+                          onClick={() => setReportTargetId(review.id)}
+                          className="text-[10px] text-red underline"
+                        >
+                          신고
+                        </button>
+                      )}
                     </div>
                   </div>
                   <p className="text-sm font-bold text-gray-800">
@@ -271,6 +282,14 @@ const TravelReviewPage = () => {
             다음
           </button>
         </div>
+      )}
+
+      {reportTargetId !== null && (
+        <ReportModal
+          targetType="review"
+          targetId={reportTargetId}
+          onClose={() => setReportTargetId(null)}
+        />
       )}
     </div>
   );

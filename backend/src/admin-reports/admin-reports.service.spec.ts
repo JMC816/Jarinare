@@ -81,7 +81,7 @@ describe("AdminReportsService.createReport (재신고)", () => {
     await service.createReport(dto, 3n);
     expect(prisma.report.findFirst.mock.calls[0][0].where).toMatchObject({
       reporterIdx: 3n,
-      targetType: "comment",
+      targetType: { in: ["comment"] },
       targetId: 7n,
       status: { not: "REJECTED" },
     });
@@ -116,13 +116,38 @@ describe("AdminReportsService.createReport — 대상 확인", () => {
     expect(prisma.report.create).not.toHaveBeenCalled();
   });
 
-  it("board 로 후기를, review 로 일반 게시글을 신고하면 404", async () => {
+  it.each([
+    ["board", "review", "review"],
+    ["board", "REVIEW", "review"],
+    ["review", "free", "board"],
+    ["board", "free", "board"],
+  ])("%s 로 %s 글을 신고하면 받아서 %s 로 저장 (인기 게시글에서 연 후기 등)", async (sent, boardType, stored) => {
+    const { service, prisma } = setup();
+    prisma.board.findUnique.mockResolvedValue({ type: boardType, authorIdx: 9n });
+    await create(service, sent);
+    expect(prisma.report.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ targetType: stored }) }),
+    );
+  });
+
+  it("게시글 중복 확인은 board·review 를 함께 봄 — 같은 글을 종류만 바꿔 두 번 신고 불가", async () => {
     const { service, prisma } = setup();
     prisma.board.findUnique.mockResolvedValue({ type: "review", authorIdx: 9n });
-    await expect(create(service, "board")).rejects.toMatchObject({ status: 404 });
-    prisma.board.findUnique.mockResolvedValue({ type: "free", authorIdx: 9n });
-    await expect(create(service, "review")).rejects.toMatchObject({ status: 404 });
+    prisma.report.findFirst.mockResolvedValue({ status: "RECEIVED" });
+    await expect(create(service, "board")).rejects.toMatchObject({ status: 409 });
+    expect(prisma.report.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ targetType: { in: ["board", "review"] } }) }),
+    );
     expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  it("댓글 중복 확인은 comment 만 봄", async () => {
+    const { service, prisma } = setup();
+    prisma.comment.findUnique.mockResolvedValue({ authorIdx: 9n });
+    await create(service, "comment");
+    expect(prisma.report.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ targetType: { in: ["comment"] } }) }),
+    );
   });
 
   it("탈퇴한 회원은 신고할 수 없음 (404)", async () => {

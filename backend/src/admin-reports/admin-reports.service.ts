@@ -75,13 +75,16 @@ export class AdminReportsService {
 
   async createReport(dto: CreateReportDto, reporterIdx: bigint) {
     const targetId = BigInt(dto.targetId);
-    await this.assertReportable(dto.targetType, targetId, reporterIdx);
+    // board·review 는 화면이 보낸 값과 상관없이 실제 글 종류로 저장 (인기 게시글에서 연 후기는 board 로 옴)
+    const targetType = await this.assertReportable(dto.targetType, targetId, reporterIdx);
+    // 같은 글은 board·review 어느 쪽으로 신고했든 하나로 본다 — 어드민이 둘을 같은 게시글로 묶어 보는 것과 같은 기준
+    const sameTargetTypes = POST_TARGET_TYPES.includes(targetType) ? POST_TARGET_TYPES : [targetType];
 
     // 반려(REJECTED)된 신고만 있으면 재신고 허용 — 대기 중이거나 처리(숨김)된 신고가 있으면 차단
     const existing = await this.prisma.report.findFirst({
       where: {
         reporterIdx,
-        targetType: dto.targetType,
+        targetType: { in: sameTargetTypes },
         targetId,
         status: { not: "REJECTED" },
       },
@@ -97,7 +100,7 @@ export class AdminReportsService {
     const report = await this.prisma.report.create({
       data: {
         reporterIdx,
-        targetType: dto.targetType,
+        targetType,
         targetId,
         reasonCode: dto.reasonCode,
         detail: dto.detail ?? null,
@@ -109,17 +112,19 @@ export class AdminReportsService {
 
   /**
    * 신고 대상 확인 — 없는 대상이면 404, 본인 글·댓글·본인 계정이면 400.
-   * board 는 후기가 아닌 게시글, review 는 후기(Board.type = review) 만 해당.
+   * board·review 는 글 종류와 상관없이 받고, 저장할 targetType 을 실제 글 종류(후기면 review)로 돌려준다.
    */
-  private async assertReportable(targetType: string, targetId: bigint, reporterIdx: bigint): Promise<void> {
+  private async assertReportable(targetType: string, targetId: bigint, reporterIdx: bigint): Promise<string> {
     let ownerIdx: bigint | null = null;
-    if (targetType === "board" || targetType === "review") {
+    if (POST_TARGET_TYPES.includes(targetType)) {
       const board = await this.prisma.board.findUnique({
         where: { id: targetId },
         select: { type: true, authorIdx: true },
       });
-      const isReview = board?.type.toLowerCase() === "review";
-      if (board && isReview === (targetType === "review")) ownerIdx = board.authorIdx;
+      if (board) {
+        ownerIdx = board.authorIdx;
+        targetType = board.type.toLowerCase() === "review" ? "review" : "board";
+      }
     } else if (targetType === "comment") {
       const comment = await this.prisma.comment.findUnique({ where: { id: targetId }, select: { authorIdx: true } });
       ownerIdx = comment?.authorIdx ?? null;
@@ -135,6 +140,7 @@ export class AdminReportsService {
       const message = targetType === "user" ? "자기 자신은 신고할 수 없습니다." : "본인이 쓴 글은 신고할 수 없습니다.";
       throw new AppException(ErrorCode.REPORT_SELF_NOT_ALLOWED, message, HttpStatus.BAD_REQUEST);
     }
+    return targetType;
   }
 
   async listReports(query: ReportListQueryDto) {

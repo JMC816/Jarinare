@@ -19,6 +19,8 @@ export const ErrorCode = {
 
   // 게시판/댓글/후기 (후속 pass)
   POST_NOT_FOUND: "POST_NOT_FOUND",
+  /** 숨긴 글(신고 처리·게시판 관리)에 대한 동작 — 화면은 안내 후 글에서 내보낸다 */
+  POST_HIDDEN: "POST_HIDDEN",
   COMMENT_NOT_FOUND: "COMMENT_NOT_FOUND",
   TRAVEL_REVIEW_NOT_FOUND: "TRAVEL_REVIEW_NOT_FOUND",
   ALREADY_LIKED: "ALREADY_LIKED",

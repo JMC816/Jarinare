@@ -153,11 +153,26 @@ describe("AdminReportsService.createReport — 대상 확인", () => {
   it.each([
     ["board", (p: any) => p.board.findUnique.mockResolvedValue({ type: "free", authorIdx: 9n, isHidden: true })],
     ["review", (p: any) => p.board.findUnique.mockResolvedValue({ type: "review", authorIdx: 9n, isHidden: true })],
-    ["comment", (p: any) => p.comment.findUnique.mockResolvedValue({ authorIdx: 9n, isHidden: true })],
-  ])("숨긴 %s 는 409 '이미 처리된 대상입니다.', 저장하지 않음", async (type, arrange) => {
+    [
+      "comment(숨긴 글의 댓글)",
+      (p: any) => p.comment.findUnique.mockResolvedValue({ authorIdx: 9n, isHidden: false, board: { isHidden: true } }),
+    ],
+  ])("숨긴 글 %s 신고는 404 POST_HIDDEN, 저장하지 않음", async (label, arrange) => {
     const { service, prisma } = setup();
     arrange(prisma);
-    await expect(create(service, type)).rejects.toMatchObject({ status: 409, message: "이미 처리된 대상입니다." });
+    const type = label.startsWith("comment") ? "comment" : label;
+    await expect(create(service, type)).rejects.toMatchObject({
+      status: 404,
+      code: "POST_HIDDEN",
+      message: "숨겨진 게시물입니다.",
+    });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  it("숨긴 댓글(글은 보임)은 409 '이미 처리된 대상입니다.', 저장하지 않음", async () => {
+    const { service, prisma } = setup();
+    prisma.comment.findUnique.mockResolvedValue({ authorIdx: 9n, isHidden: true, board: { isHidden: false } });
+    await expect(create(service, "comment")).rejects.toMatchObject({ status: 409, message: "이미 처리된 대상입니다." });
     expect(prisma.report.create).not.toHaveBeenCalled();
   });
 

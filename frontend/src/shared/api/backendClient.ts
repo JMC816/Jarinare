@@ -6,6 +6,7 @@ import {
   saveSuspendedMessage,
   suspendedMessageOf,
 } from './suspension';
+import { isPostHiddenError, leaveHiddenPost } from './postHidden';
 
 export const ACCESS_TOKEN_KEY = 'access_token';
 
@@ -48,6 +49,12 @@ backendClient.interceptors.response.use(
       saveSuspendedMessage(suspendedMessageOf(error));
       const isAdmin = window.location.pathname.startsWith('/admin');
       window.location.href = isAdmin ? '/admin/login?suspended=1' : '/auth/login?suspended=1';
+      return Promise.reject(error);
+    }
+
+    // 열어 둔 화면에서 숨긴 글에 대한 동작 — 안내 후 글에서 내보냄
+    if (isPostHiddenError(error)) {
+      leaveHiddenPost();
       return Promise.reject(error);
     }
 

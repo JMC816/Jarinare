@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { postHiddenException } from "../board/post-visibility";
 import type { Prisma } from "../generated/prisma/client";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
@@ -111,12 +112,14 @@ export class AdminReportsService {
   }
 
   /**
-   * 신고 대상 확인 — 없는 대상이면 404, 본인 글·댓글·본인 계정이면 400, 이미 숨긴 글·댓글이면 409.
+   * 신고 대상 확인 — 없는 대상이면 404, 숨긴 글(댓글이면 숨긴 글의 댓글)이면 404 POST_HIDDEN,
+   * 본인 글·댓글·본인 계정이면 400, 숨긴 댓글이면 409.
    * board·review 는 글 종류와 상관없이 받고, 저장할 targetType 을 실제 글 종류(후기면 review)로 돌려준다.
    */
   private async assertReportable(targetType: string, targetId: bigint, reporterIdx: bigint): Promise<string> {
     let ownerIdx: bigint | null = null;
-    let isHidden = false;
+    let postHidden = false;
+    let commentHidden = false;
     if (POST_TARGET_TYPES.includes(targetType)) {
       const board = await this.prisma.board.findUnique({
         where: { id: targetId },
@@ -124,16 +127,17 @@ export class AdminReportsService {
       });
       if (board) {
         ownerIdx = board.authorIdx;
-        isHidden = board.isHidden;
+        postHidden = board.isHidden;
         targetType = board.type.toLowerCase() === "review" ? "review" : "board";
       }
     } else if (targetType === "comment") {
       const comment = await this.prisma.comment.findUnique({
         where: { id: targetId },
-        select: { authorIdx: true, isHidden: true },
+        select: { authorIdx: true, isHidden: true, board: { select: { isHidden: true } } },
       });
       ownerIdx = comment?.authorIdx ?? null;
-      isHidden = comment?.isHidden ?? false;
+      postHidden = comment?.board?.isHidden ?? false;
+      commentHidden = comment?.isHidden ?? false;
     } else if (targetType === "user") {
       const user = await this.prisma.user.findUnique({ where: { idx: targetId }, select: { idx: true, status: true } });
       if (user && user.status !== "withdrawn") ownerIdx = user.idx;
@@ -142,12 +146,14 @@ export class AdminReportsService {
     if (ownerIdx === null) {
       throw new AppException(ErrorCode.REPORT_TARGET_NOT_FOUND, "신고할 대상을 찾을 수 없습니다.", HttpStatus.NOT_FOUND);
     }
+    // 숨긴 글 — 열어 둔 화면에서 들어오는 신고. 화면은 POST_HIDDEN 을 보고 글에서 내보낸다
+    if (postHidden) throw postHiddenException();
     if (ownerIdx === reporterIdx) {
       const message = targetType === "user" ? "자기 자신은 신고할 수 없습니다." : "본인이 쓴 글은 신고할 수 없습니다.";
       throw new AppException(ErrorCode.REPORT_SELF_NOT_ALLOWED, message, HttpStatus.BAD_REQUEST);
     }
-    // 숨기기 전에 열어 둔 화면에서 들어오는 신고 — 새 미처리 신고로 다시 올라오지 않게 막는다
-    if (isHidden) {
+    // 숨긴 댓글 — 글은 보이므로 내보내지 않고 안내만 (새 미처리 신고로 다시 올라오지 않게)
+    if (commentHidden) {
       throw new AppException(ErrorCode.CONFLICT, "이미 처리된 대상입니다.", HttpStatus.CONFLICT);
     }
     return targetType;

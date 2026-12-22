@@ -4,6 +4,7 @@ import { ForbiddenException, HttpStatus, Injectable } from "@nestjs/common";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { PrismaService } from "../prisma/prisma.service";
+import { assertPostVisible } from "../board/post-visibility";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import { NotificationService } from "../notification/notification.service";
 import {
@@ -34,6 +35,7 @@ export class CommentService {
   ) {}
 
   async create(dto: CreateCommentDto, user: AuthUser): Promise<{ id: number }> {
+    await assertPostVisible(this.prisma, BigInt(dto.boardId));
     // 알림 수신자·페이로드는 트랜잭션 밖에서 미리 정해 둔다 (트랜잭션을 짧게 유지).
     const target = await this.resolveCommentNotification(dto, user);
 
@@ -186,6 +188,13 @@ export class CommentService {
     dto: ToggleCommentLikeDto,
     user: AuthUser,
   ): Promise<{ liked: number; isLiked: boolean }> {
+    // 숨긴 글의 댓글이면 막는다 (댓글이 없으면 아래 트랜잭션에서 COMMENT_NOT_FOUND)
+    const parent = await this.prisma.comment.findUnique({
+      where: { id: BigInt(dto.commentId) },
+      select: { boardId: true },
+    });
+    if (parent) await assertPostVisible(this.prisma, parent.boardId);
+
     const result = await this.prisma.$transaction(async (tx) => {
       // 비관적 락 — 읽는 순간 X락으로 잠금, race condition 방지
       const rows = await tx.$queryRaw<

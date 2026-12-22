@@ -6,6 +6,7 @@ import { ForbiddenException, HttpStatus, Injectable } from "@nestjs/common";
 import { AppException } from "../common/errors/app.exception";
 import { ErrorCode } from "../common/errors/error-code";
 import { PrismaService } from "../prisma/prisma.service";
+import { assertPostVisible, postHiddenException } from "./post-visibility";
 import type { AuthUser } from "../auth/interfaces/auth-user.interface";
 import { Prisma } from "../generated/prisma/client";
 import {
@@ -316,6 +317,7 @@ export class BoardService {
         HttpStatus.NOT_FOUND,
       );
     }
+    if (board.isHidden) throw postHiddenException();
 
     const existing = await this.prisma.boardLike.findUnique({
       where: {
@@ -423,6 +425,7 @@ export class BoardService {
   }
 
   async incrementShare(boardId: number, user: AuthUser): Promise<void> {
+    await assertPostVisible(this.prisma, BigInt(boardId));
     const existing = await this.prisma.boardShare.findUnique({
       where: { boardId_userIdx: { boardId: BigInt(boardId), userIdx: BigInt(user.idx) } },
     });
@@ -462,6 +465,8 @@ export class BoardService {
   }
 
   async markRead(boardId: number, user: AuthUser): Promise<void> {
+    // 상세 화면을 열 때 호출 — 목록에서 넘겨받은 예전 데이터로 숨긴 글을 연 경우도 여기서 걸러진다
+    await assertPostVisible(this.prisma, BigInt(boardId));
     await this.prisma.boardRead.upsert({
       where: { boardId_userIdx: { boardId: BigInt(boardId), userIdx: BigInt(user.idx) } },
       create: { boardId: BigInt(boardId), userIdx: BigInt(user.idx) },
@@ -491,6 +496,8 @@ export class BoardService {
       });
       return { bookmarked: false };
     } else {
+      // 해제는 숨긴 글이어도 허용 (즐겨찾기 목록 정리), 추가만 막는다
+      await assertPostVisible(this.prisma, BigInt(dto.boardId));
       await this.prisma.boardBookmark.create({
         data: { boardId: BigInt(dto.boardId), userIdx: BigInt(user.idx) },
       });

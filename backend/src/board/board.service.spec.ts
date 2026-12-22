@@ -18,3 +18,16 @@ describe("BoardService.getTopPosts", () => {
     expect(top[0].type).toBe("free");
   });
 });
+
+describe("BoardService.getCounts", () => {
+  it("게시판 종류별 글 수에서 숨긴 글을 뺀다", async () => {
+    const prisma: any = { board: { count: jest.fn().mockResolvedValue(3) } };
+    const service = new BoardService(prisma, {} as any, {} as any);
+
+    expect(await service.getCounts()).toEqual({ free: 3, notice: 3, event: 3, review: 3 });
+    expect(prisma.board.count).toHaveBeenCalledTimes(4);
+    for (const [arg] of prisma.board.count.mock.calls) {
+      expect(arg.where.isHidden).toEqual({ not: true });
+    }
+  });
+});

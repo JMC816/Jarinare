@@ -111,23 +111,29 @@ export class AdminReportsService {
   }
 
   /**
-   * 신고 대상 확인 — 없는 대상이면 404, 본인 글·댓글·본인 계정이면 400.
+   * 신고 대상 확인 — 없는 대상이면 404, 본인 글·댓글·본인 계정이면 400, 이미 숨긴 글·댓글이면 409.
    * board·review 는 글 종류와 상관없이 받고, 저장할 targetType 을 실제 글 종류(후기면 review)로 돌려준다.
    */
   private async assertReportable(targetType: string, targetId: bigint, reporterIdx: bigint): Promise<string> {
     let ownerIdx: bigint | null = null;
+    let isHidden = false;
     if (POST_TARGET_TYPES.includes(targetType)) {
       const board = await this.prisma.board.findUnique({
         where: { id: targetId },
-        select: { type: true, authorIdx: true },
+        select: { type: true, authorIdx: true, isHidden: true },
       });
       if (board) {
         ownerIdx = board.authorIdx;
+        isHidden = board.isHidden;
         targetType = board.type.toLowerCase() === "review" ? "review" : "board";
       }
     } else if (targetType === "comment") {
-      const comment = await this.prisma.comment.findUnique({ where: { id: targetId }, select: { authorIdx: true } });
+      const comment = await this.prisma.comment.findUnique({
+        where: { id: targetId },
+        select: { authorIdx: true, isHidden: true },
+      });
       ownerIdx = comment?.authorIdx ?? null;
+      isHidden = comment?.isHidden ?? false;
     } else if (targetType === "user") {
       const user = await this.prisma.user.findUnique({ where: { idx: targetId }, select: { idx: true, status: true } });
       if (user && user.status !== "withdrawn") ownerIdx = user.idx;
@@ -139,6 +145,10 @@ export class AdminReportsService {
     if (ownerIdx === reporterIdx) {
       const message = targetType === "user" ? "자기 자신은 신고할 수 없습니다." : "본인이 쓴 글은 신고할 수 없습니다.";
       throw new AppException(ErrorCode.REPORT_SELF_NOT_ALLOWED, message, HttpStatus.BAD_REQUEST);
+    }
+    // 숨기기 전에 열어 둔 화면에서 들어오는 신고 — 새 미처리 신고로 다시 올라오지 않게 막는다
+    if (isHidden) {
+      throw new AppException(ErrorCode.CONFLICT, "이미 처리된 대상입니다.", HttpStatus.CONFLICT);
     }
     return targetType;
   }
@@ -487,10 +497,12 @@ export class AdminReportsService {
     const limit = query.limit ?? 5;
     const where: Prisma.ReportWhereInput = { targetType: { in: TARGET_TYPES[kind] }, targetId };
 
-    const [target, total, pendingCount, reasonGroups, reports, lastHandling] = await Promise.all([
+    const [target, total, pendingCount, hideBatchCount, reasonGroups, reports, lastHandling] = await Promise.all([
       this.loadTargetDetail(kind, targetId),
       this.prisma.report.count({ where }),
       this.prisma.report.count({ where: { ...where, status: { in: PENDING_STATUSES } } }),
+      // 신고 처리로 숨긴 기록 — 숨김 해제(unhide)가 되돌릴 대상
+      this.prisma.report.count({ where: { ...where, status: "RESOLVED", action: "hide", handledAt: { not: null } } }),
       this.prisma.report.groupBy({ by: ["reasonCode"], where, _count: { _all: true } }),
       this.prisma.report.findMany({
         where,
@@ -550,6 +562,8 @@ export class AdminReportsService {
       reportCount: total,
       pendingCount,
       lastHandling,
+      // 숨김 해제 가능 — revertTargetReports("unhide") 와 같은 조건 (게시판 관리로만 숨긴 대상은 false)
+      canUnhide: !!target?.isHidden && pendingCount === 0 && hideBatchCount > 0,
       reasons: reasonGroups
         .map((g) => ({ code: g.reasonCode, count: g._count._all }))
         .sort((a, b) => b.count - a.count),

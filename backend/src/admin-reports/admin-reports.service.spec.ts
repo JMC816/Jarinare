@@ -150,6 +150,17 @@ describe("AdminReportsService.createReport — 대상 확인", () => {
     );
   });
 
+  it.each([
+    ["board", (p: any) => p.board.findUnique.mockResolvedValue({ type: "free", authorIdx: 9n, isHidden: true })],
+    ["review", (p: any) => p.board.findUnique.mockResolvedValue({ type: "review", authorIdx: 9n, isHidden: true })],
+    ["comment", (p: any) => p.comment.findUnique.mockResolvedValue({ authorIdx: 9n, isHidden: true })],
+  ])("숨긴 %s 는 409 '이미 처리된 대상입니다.', 저장하지 않음", async (type, arrange) => {
+    const { service, prisma } = setup();
+    arrange(prisma);
+    await expect(create(service, type)).rejects.toMatchObject({ status: 409, message: "이미 처리된 대상입니다." });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+
   it("탈퇴한 회원은 신고할 수 없음 (404)", async () => {
     const { service, prisma } = setup();
     prisma.user.findUnique.mockResolvedValue({ idx: 7n, status: "withdrawn" });
@@ -622,6 +633,46 @@ describe("AdminReportsService.getReportedTarget — 마지막 처리 정보", ()
     expect(res.lastHandling).toEqual({
       status: "RESOLVED", action: "hide", memo: "홍보글", handlerIdx: "3", handlerName: "운영자", handledAt, count: 2,
     });
+  });
+});
+
+describe("AdminReportsService.getReportedTarget — 숨김 해제 가능 여부(canUnhide)", () => {
+  const hiddenBoard = {
+    id: 10n, title: "제목", type: "free", content: "본문", imageUrl: null, viewCount: 0, isHidden: true,
+    createdAt: new Date(), authorIdx: 7n, author: { name: "홍길동" }, _count: { comments: 0 },
+  };
+  // count 호출 순서: 전체 · 미처리 · 숨김 처리 기록 · (작성자 신고 수)
+  function setup(board: unknown, counts: { pending: number; hide: number }) {
+    const ctx = make();
+    ctx.prisma.board.findUnique.mockResolvedValue(board);
+    ctx.prisma.report.groupBy.mockResolvedValue([]);
+    ctx.prisma.report.count.mockImplementation(({ where }: any) => {
+      if (where.action === "hide") return Promise.resolve(counts.hide);
+      if (where.status?.in) return Promise.resolve(counts.pending);
+      return Promise.resolve(1);
+    });
+    return ctx;
+  }
+
+  it("신고 처리로 숨겼고 미처리 신고가 없으면 true", async () => {
+    const { service } = setup(hiddenBoard, { pending: 0, hide: 1 });
+    expect((await service.getReportedTarget("post", 10n, {})).canUnhide).toBe(true);
+  });
+
+  it("반려 후 게시판 관리로만 숨긴 글이면 false (상태는 숨김)", async () => {
+    const { service } = setup(hiddenBoard, { pending: 0, hide: 0 });
+    const res = await service.getReportedTarget("post", 10n, {});
+    expect(res.status).toBe("hidden");
+    expect(res.canUnhide).toBe(false);
+  });
+
+  it("미처리 신고가 있거나, 숨김 상태가 아니거나, 삭제됐으면 false", async () => {
+    let ctx = setup(hiddenBoard, { pending: 1, hide: 1 });
+    expect((await ctx.service.getReportedTarget("post", 10n, {})).canUnhide).toBe(false);
+    ctx = setup({ ...hiddenBoard, isHidden: false }, { pending: 0, hide: 1 });
+    expect((await ctx.service.getReportedTarget("post", 10n, {})).canUnhide).toBe(false);
+    ctx = setup(null, { pending: 0, hide: 1 });
+    expect((await ctx.service.getReportedTarget("post", 10n, {})).canUnhide).toBe(false);
   });
 });
 

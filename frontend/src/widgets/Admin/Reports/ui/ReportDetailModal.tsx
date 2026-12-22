@@ -3,6 +3,10 @@
  * @rule: 렌더링만 담당
  */
 import { useEffect } from 'react';
+import {
+  isIndefiniteSuspension,
+  suspendReasonLabel,
+} from '@/shared/lib/suspensionLabel';
 
 export interface ReportDetailModalReport {
   reasonLabel: string;
@@ -132,9 +136,11 @@ export const ReportDetailModal = ({
                 {author.suspension && (
                   <Row label="상태">
                     <span className="text-red">
-                      정지 중 — {formatDateTime(author.suspension.until)}까지
+                      {isIndefiniteSuspension(author.suspension.until)
+                        ? '무기한 정지 중'
+                        : `정지 중 — ${formatDateTime(author.suspension.until)}까지`}
                       {author.suspension.reason
-                        ? ` (사유: ${author.suspension.reason})`
+                        ? ` (사유: ${suspendReasonLabel(author.suspension.reason)})`
                         : ''}
                     </span>
                   </Row>

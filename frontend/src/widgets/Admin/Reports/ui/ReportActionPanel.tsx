@@ -3,6 +3,7 @@
  * @rule: 서버 호출은 onSubmit 으로 위임, 화면 상태(확인 단계·메모·정지 기간)만 가짐
  */
 import { useEffect, useState } from 'react';
+import { isIndefiniteSuspension } from '@/shared/lib/suspensionLabel';
 import {
   MAX_MEMO_LENGTH,
   MAX_SUSPEND_MEMO_LENGTH,
@@ -68,8 +69,9 @@ export function ReportActionPanel({
   const pending = detail.pendingCount;
   const canRevert = canResolve && pending === 0 && !!last;
   const lastHidden = last?.action === 'hide';
-  // 지금 숨겨져 있으면 해제 가능 — 마지막 처리가 반려여도 이전 숨김을 서버가 찾아 해제
-  const isHiddenNow = detail.status === 'hidden';
+  // 숨김 해제 가능 여부는 서버가 판단 — 마지막 처리가 반려여도 이전 숨김이 있으면 true,
+  // 게시판 관리로만 숨긴 글이면 false
+  const canUnhide = detail.canUnhide;
   const withSuspend = decision === 'hide' && suspend;
   const maxMemo = withSuspend ? MAX_SUSPEND_MEMO_LENGTH : MAX_MEMO_LENGTH;
   const trimmed = memo.trim();
@@ -144,7 +146,7 @@ export function ReportActionPanel({
           </dl>
           {canRevert && !decision && (
             <div className="mt-3 flex gap-2">
-              {isHiddenNow && !detail.isDeleted && (
+              {canUnhide && (
                 <button
                   onClick={() => open('unhide')}
                   disabled={!ready}
@@ -232,8 +234,10 @@ export function ReportActionPanel({
               )}
               {suspend && detail.author.suspension && (
                 <p className="mt-2 text-xs text-red">
-                  이미 {formatDateTime(detail.author.suspension.until)}까지 정지
-                  중이에요. 확인하면 종료일시가 새 기간으로 바뀝니다.
+                  {isIndefiniteSuspension(detail.author.suspension.until)
+                    ? '이미 무기한 정지 중이에요.'
+                    : `이미 ${formatDateTime(detail.author.suspension.until)}까지 정지 중이에요.`}{' '}
+                  확인하면 종료일시가 새 기간으로 바뀝니다.
                 </p>
               )}
             </div>

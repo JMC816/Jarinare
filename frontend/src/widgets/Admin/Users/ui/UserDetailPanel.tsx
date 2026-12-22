@@ -17,6 +17,10 @@ import UserHistorySection from './UserHistorySection';
 import { useUserReservations } from '@/features/Admin/Users/hooks/useUserReservations';
 import { useUserBoards } from '@/features/Admin/Users/hooks/useUserBoards';
 import { useUserReports } from '@/features/Admin/Users/hooks/useUserReports';
+import {
+  suspendReasonLabel,
+  suspendUntilLabel,
+} from '@/shared/lib/suspensionLabel';
 
 type ModalType = 'suspend' | 'unsuspend' | 'forceLogout' | 'pointAdjust' | null;
 
@@ -237,17 +241,21 @@ const UserDetailPanel = ({ idx }: Props) => {
             <p className="text-sm text-red">
               종료:{' '}
               {data.suspendedUntil
-                ? new Date(data.suspendedUntil).toLocaleDateString('ko-KR', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
+                ? suspendUntilLabel(data.suspendedUntil, (until) =>
+                    new Date(until).toLocaleDateString('ko-KR', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                  )
                 : '-'}
             </p>
             {data.suspendReason && (
-              <p className="mt-1 text-sm text-red">사유: {data.suspendReason}</p>
+              <p className="mt-1 text-sm text-red">
+                사유: {suspendReasonLabel(data.suspendReason)}
+              </p>
             )}
           </div>
         )}

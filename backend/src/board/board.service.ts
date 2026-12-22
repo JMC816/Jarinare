@@ -403,11 +403,13 @@ export class BoardService {
   }
 
   async getCounts(): Promise<{ free: number; notice: number; event: number; review: number }> {
+    // 숨긴 글(신고 처리·게시판 관리)은 세지 않음 — 목록·인기 게시글과 같은 기준
+    const visible = { isHidden: { not: true } };
     const [free, notice, event, review] = await Promise.all([
-      this.prisma.board.count({ where: { type: BoardType.FREE } }),
-      this.prisma.board.count({ where: { type: BoardType.NOTICE } }),
-      this.prisma.board.count({ where: { type: BoardType.EVENT } }),
-      this.prisma.board.count({ where: { type: BoardType.REVIEW } }),
+      this.prisma.board.count({ where: { type: BoardType.FREE, ...visible } }),
+      this.prisma.board.count({ where: { type: BoardType.NOTICE, ...visible } }),
+      this.prisma.board.count({ where: { type: BoardType.EVENT, ...visible } }),
+      this.prisma.board.count({ where: { type: BoardType.REVIEW, ...visible } }),
     ]);
     return { free, notice, event, review };
   }

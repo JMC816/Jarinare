@@ -159,6 +159,8 @@ export interface ReportedTargetDetail {
   pendingCount: number;
   /** 마지막 처리 — 처리 이력이 없으면 null */
   lastHandling: ReportHandling | null;
+  /** 숨김 해제 가능 — 신고 처리로 숨겼고 미처리 신고가 없을 때 (게시판 관리로만 숨긴 글은 false) */
+  canUnhide: boolean;
   reasons: ReasonCount[];
   reports: {
     data: ReportedTargetReport[];

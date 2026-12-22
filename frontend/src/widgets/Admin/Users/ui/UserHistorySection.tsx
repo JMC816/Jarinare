@@ -3,6 +3,7 @@
  * @rule: 렌더링만 담당
  */
 import { useState } from 'react';
+import { suspendUntilLabel } from '@/shared/lib/suspensionLabel';
 import { useUserAuditLogs } from '@/features/Admin/Users/hooks/useUserAuditLogs';
 import type { AdminAuditLogItem } from '@/features/Admin/Users/types/userAdminType';
 import { useUserBoards } from '@/features/Admin/Users/hooks/useUserBoards';
@@ -350,7 +351,9 @@ const toTimelineEntry = (log: AdminAuditLogItem) => {
       return { title: '정지 해제', desc: reasonText, dot: 'bg-green' };
     case 'user.suspend': {
       // 정지 처리 시각 ~ 종료일시
-      const until = after.suspendedUntil ? formatDateTime(after.suspendedUntil as string) : '무기한';
+      const until = after.suspendedUntil
+        ? suspendUntilLabel(after.suspendedUntil as string, formatDateTime)
+        : '무기한';
       const period = `${formatDateTime(log.createdAt)} ~ ${until}`;
       return {
         title: '정지',
